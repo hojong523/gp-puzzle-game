@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e35e0e107c1d598439bc05bcb5d5dc25, type: 3}
+  m_Name: StageData_02
+  m_EditorClassIdentifier: Assembly-CSharp::StageData
+  stageName: Stage 2
+  displayTitle: "\uB2E4\uB978 \uC804\uC790\uAE30\uAE30"
+  description: "\uB178\uD2B8\uBD81\uACFC \uD654\uBD84. \uC5B4\uB290 \uCABD\uC774 \uCEF5\uC5D0 \uB354 \uC704\uD5D8\uD560\uAE4C\uC694?"
+  previewImage: {fileID: 0}
+  maxObstacleCount: 2
+  requiredObstacleCount: 0
+  overrideTargetZone: 1
+  targetZoneCenterXZ: {x: -0.46, y: 0.01}
+  items:
+  - obstaclePrefab: {fileID: 5824431346736717702, guid: 95a7ff5562a0be94c95d137601144645, type: 3}
+    itemIcon: {fileID: 21300000, guid: b1c0a7e4d2f34c51a8e9f0a1b2c3d401, type: 3}
+    count: 1
+  - obstaclePrefab: {fileID: 1428622607046527286, guid: a611866d8b29b4949af820a9b0a150ac, type: 3}
+    itemIcon: {fileID: 21300000, guid: b1c0a7e4d2f34c51a8e9f0a1b2c3d404, type: 3}
+    count: 1
+  spatialContext: Dining
+  activityContext: "\uC2DD\uD0C1\uC5D0\uC11C \uC2DD\uC0AC\uB97C \uD558\uACE0 \uC788\uB2E4. \uB178\uD2B8\uBD81\uC740 \uD654\uBA74\uC744 \uC5F0 \uCC44 \uBC00\uC5B4 \uB450\uC5C8\uACE0, \uC2DD\uC0AC\uD558\uB294 \uB3D9\uC548\uC5D0\uB294 \uC4F0\uC9C0 \uC54A\uB294\uB2E4."
+  fixedObjects: []

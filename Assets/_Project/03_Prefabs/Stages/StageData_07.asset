@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e35e0e107c1d598439bc05bcb5d5dc25, type: 3}
+  m_Name: StageData_07
+  m_EditorClassIdentifier: Assembly-CSharp::StageData
+  stageName: Stage 7
+  displayTitle: "\uC804\uAE30\uC640 \uC74C\uB8CC"
+  description: "\uBA40\uD2F0\uD0ED\uACFC \uD140\uBE14\uB7EC. \uC804\uAE30 \uC81C\uD488\uACFC \uC74C\uB8CC\uB294 \uCEF5 \uACC1\uC5D0\uC11C \uC5B4\uB5BB\uAC8C \uD310\uB2E8\uB420\uAE4C\uC694?"
+  previewImage: {fileID: 0}
+  maxObstacleCount: 3
+  requiredObstacleCount: 0
+  overrideTargetZone: 1
+  targetZoneCenterXZ: {x: -0.06, y: -0.36}
+  items:
+  - obstaclePrefab: {fileID: 5824431346736717702, guid: c2d1e3f4a5b64c7d8e9f0a1b2c3d4e02, type: 3}
+    itemIcon: {fileID: 21300000, guid: b1c0a7e4d2f34c51a8e9f0a1b2c3d406, type: 3}
+    count: 1
+  - obstaclePrefab: {fileID: 5824431346736717702, guid: c2d1e3f4a5b64c7d8e9f0a1b2c3d4e05, type: 3}
+    itemIcon: {fileID: 21300000, guid: b1c0a7e4d2f34c51a8e9f0a1b2c3d409, type: 3}
+    count: 1
+  - obstaclePrefab: {fileID: 4407186671667801355, guid: 25c633733ec093b46a7f7f1aecfe5d5c, type: 3}
+    itemIcon: {fileID: 21300000, guid: b1c0a7e4d2f34c51a8e9f0a1b2c3d403, type: 3}
+    count: 1
+  spatialContext: Office
+  activityContext: "\uC0AC\uBB34\uC2E4 \uCC45\uC0C1\uC5D0\uC11C \uB178\uD2B8\uBD81\uC73C\uB85C \uBB38\uC11C\uB97C \uC791\uC131\uD558\uB294 \uC911\uC774\uB2E4. \uBA40\uD2F0\uD0ED\uC5D0 \uB178\uD2B8\uBD81 \uCDA9\uC804\uAE30\uAC00 \uAF42\uD600 \uC788\uACE0, \uD140\uBE14\uB7EC\uC5D0 \uBB3C\uC744 \uB2F4\uC544 \uB450\uC5C8\uB2E4."
+  fixedObjects:
+  - prefab: {fileID: 5824431346736717702, guid: 95a7ff5562a0be94c95d137601144645, type: 3}
+    positionXZ: {x: 0.78, y: 0.38}
+    rotationY: 0
+  - prefab: {fileID: 4407186671667801355, guid: 25c633733ec093b46a7f7f1aecfe5d5c, type: 3}
+    positionXZ: {x: 0.4, y: 0.48}
+    rotationY: 90

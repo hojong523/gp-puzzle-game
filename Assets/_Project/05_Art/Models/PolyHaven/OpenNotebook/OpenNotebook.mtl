@@ -1,0 +1,33 @@
+newmtl OpenNotebook_cover
+Kd 0.160 0.240 0.420
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl OpenNotebook_page_left
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd OpenNotebook_page_left.png
+
+newmtl OpenNotebook_page_right
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd OpenNotebook_page_right.png
+
+newmtl OpenNotebook_wire
+Kd 0.620 0.640 0.670
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

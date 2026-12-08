@@ -1,0 +1,10 @@
+newmtl Plant_potted_plant_04
+Kd 1 1 1
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+# unity: double_sided
+map_Kd Plant_base.jpg
+map_Bump Plant_normal.jpg

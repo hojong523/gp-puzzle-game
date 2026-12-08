@@ -1,0 +1,15 @@
+newmtl mug
+Kd 0.950 0.950 0.930
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl coffee
+Kd 0.250 0.140 0.080
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

@@ -1,0 +1,39 @@
+newmtl tray
+Kd 0.550 0.420 0.300
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl tray_top
+Kd 0.620 0.480 0.350
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl plate
+Kd 0.960 0.960 0.950
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl plate_center
+Kd 0.900 0.910 0.920
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl cutlery
+Kd 0.780 0.790 0.820
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

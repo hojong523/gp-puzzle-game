@@ -1,0 +1,39 @@
+newmtl Strip_body
+Kd 0.950 0.950 0.940
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Strip_socket
+Kd 0.860 0.860 0.850
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Strip_hole
+Kd 0.100 0.100 0.110
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Strip_button
+Kd 0.920 0.920 0.920
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Strip_led
+Kd 0.250 0.550 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

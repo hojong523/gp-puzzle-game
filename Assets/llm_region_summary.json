@@ -1,0 +1,360 @@
+﻿{
+    "stageId": 1,
+    "targetZone": {
+        "centerX": -0.46000000834465029,
+        "centerZ": 0.009999999776482582,
+        "sizeX": 0.4000000059604645,
+        "sizeZ": 0.4000000059604645
+    },
+    "meta": {
+        "spatialContext": "Dining",
+        "activityContext": "Eating Meal"
+    },
+    "regions": [
+        {
+            "regionId": "Table_01.R0",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.7550661563873291,
+                "y": 0.05000000074505806,
+                "z": -0.38635581731796267
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 1.0850000381469727
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 1.3639999628067017
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R1",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.7619152069091797,
+                "y": 0.05000000074505806,
+                "z": -0.0016418695449829102
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 1.0640000104904175
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 1.3279999494552613
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R2",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.792243480682373,
+                "y": 0.05000000074505806,
+                "z": 0.3703534007072449
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 1.1920000314712525
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 1.4190000295639039
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R3",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.4155017137527466,
+                "y": 0.05000000074505806,
+                "z": -0.4109061658382416
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.7710000276565552
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 1.0470000505447388
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R4",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.3877986669540405,
+                "y": 0.05000000074505806,
+                "z": 0.04611349105834961
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.703000009059906
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.9580000042915344
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R5",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.38539183139801028,
+                "y": 0.05000000074505806,
+                "z": 0.36622580885887148
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.8349999785423279
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 1.0360000133514405
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R6",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.0012987852096557618,
+                "y": 0.05000000074505806,
+                "z": -0.40230751037597659
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.4129999876022339
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.6690000295639038
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R7",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.04981100559234619,
+                "y": 0.05000000074505806,
+                "z": 0.0160677433013916
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.3720000088214874
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.6190000176429749
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R8",
+            "supportType": "Table",
+            "centroid": {
+                "x": -0.0007668733596801758,
+                "y": 0.05000000074505806,
+                "z": 0.35256028175354006
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.5559999942779541
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.6919999718666077
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R9",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.3785247504711151,
+                "y": 0.05000000074505806,
+                "z": -0.41838371753692629
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.3179999887943268
+                },
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.42100000381469729
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R10",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.3950953185558319,
+                "y": 0.05000000074505806,
+                "z": 0.11947238445281983
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.2409999966621399
+                },
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.25999999046325686
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R11",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.3962413966655731,
+                "y": 0.05000000074505806,
+                "z": 0.36321917176246645
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.4440000057220459
+                },
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.492000013589859
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R12",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.782480001449585,
+                "y": 0.05000000074505806,
+                "z": -0.35990482568740847
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.3869999945163727
+                },
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.5479999780654907
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R13",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.7914779186248779,
+                "y": 0.05000000074505806,
+                "z": 0.013492226600646973
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.23999999463558198
+                },
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.515999972820282
+                }
+            ]
+        },
+        {
+            "regionId": "Table_01.R14",
+            "supportType": "Table",
+            "centroid": {
+                "x": 0.7694194316864014,
+                "y": 0.05000000074505806,
+                "z": 0.34428462386131289
+            },
+            "physicalProperties": {
+                "isFlat": true,
+                "isDeformable": false
+            },
+            "distancesToObjects": [
+                {
+                    "objectName": "Plant_01(Clone)",
+                    "distance": 0.44200000166893008
+                },
+                {
+                    "objectName": "Laptop_01(Clone)",
+                    "distance": 0.6629999876022339
+                }
+            ]
+        }
+    ]
+}

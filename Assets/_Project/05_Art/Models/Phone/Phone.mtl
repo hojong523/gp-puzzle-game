@@ -1,0 +1,31 @@
+newmtl phone_body
+Kd 0.150 0.160 0.200
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl phone_glass
+Kd 0.080 0.080 0.100
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl phone_screen
+Kd 0.120 0.220 0.450
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl phone_camera
+Kd 0.030 0.030 0.030
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

@@ -1,0 +1,39 @@
+newmtl strip_body
+Kd 0.930 0.930 0.910
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl strip_socket
+Kd 0.820 0.820 0.800
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl strip_hole
+Kd 0.120 0.120 0.120
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl strip_switch
+Kd 0.850 0.200 0.180
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl strip_cable
+Kd 0.920 0.920 0.900
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

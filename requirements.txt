@@ -1,0 +1,13 @@
+# 백엔드 (Python 3.10 이상, 개발 환경 3.11)
+fastapi>=0.110
+uvicorn[standard]>=0.29      # [standard]: WebSocket 지원(websockets) 포함
+pydantic>=2.7
+openai>=1.40                 # Structured Outputs (client.beta.chat.completions.parse)
+python-dotenv>=1.0
+
+# 테스트
+pytest>=8.0
+httpx>=0.27                  # fastapi.testclient.TestClient
+
+# 도구 (tools/make_models.py, tools/make_icons.py)
+numpy>=1.24

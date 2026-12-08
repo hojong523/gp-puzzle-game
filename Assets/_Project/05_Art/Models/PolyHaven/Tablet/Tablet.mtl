@@ -1,0 +1,24 @@
+newmtl Tablet_frame
+Kd 0.740 0.750 0.780
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Tablet_glass
+Kd 0.030 0.030 0.035
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Tablet_screen
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd Tablet_screen.png

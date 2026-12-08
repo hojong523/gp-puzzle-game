@@ -1,0 +1,39 @@
+newmtl case_fabric
+Kd 0.200 0.250 0.420
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl case_zip
+Kd 0.750 0.750 0.780
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl pen_blue
+Kd 0.150 0.350 0.800
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl pen_tip
+Kd 0.850 0.850 0.850
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl pen_red
+Kd 0.800 0.200 0.200
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

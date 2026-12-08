@@ -1,0 +1,23 @@
+newmtl CoffeeMug_ceramic
+Kd 0.940 0.940 0.930
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl CoffeeMug_foot
+Kd 0.780 0.770 0.750
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl CoffeeMug_coffee
+Kd 0.300 0.180 0.100
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

@@ -1,0 +1,78 @@
+# ==========================================
+# Unity 임시 및 생성 파일 제외 (용량의 공범들)
+# ==========================================
+/[L|l]ibrary/
+/[T|t]emp/
+/[O|o]bj/
+/[B|b]uild/
+/[B|b]uilds/
+/[L|l]ogs/
+/[M|m]emoryCaptures/
+/[U|u]ser[S|s]ettings/
+
+# 유니티 자동 생성 C# 솔루션/프로젝트 파일
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+
+# ==========================================
+# Python 백엔드 임시 파일 제외
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+.env
+
+# OS 및 기타
+.DS_Store
+Thumbs.db
+# 실험 기록 (PLACEMENT_LOG_FILE)
+experiment_logs/
+
+# IDE / 에디터 설정 (개인 환경)
+.vs/
+.vscode/
+.idea/
+*.code-workspace
+slope_test_results.csv
+latency_results.csv
+
+# Standalone builds (Tools > Graduate Game > Build Windows)
+/Builds/
+
+# 테스트 캐시
+.pytest_cache/
+
+# 라이선스상 배포하지 않는 글꼴 (Microsoft 맑은 고딕). README의 '한글 글꼴' 참고. .meta와 SDF 에셋은 올린다
+Assets/MALGUN*.TTF
+
+# 참가자 기록 (응답 지연 · 설문 응답)
+latency_results*.csv
+docs/human_eval/survey_responses.csv
+docs/human_eval/responses.csv
+
+# 공개 저장소에는 프로젝트만 올린다 (문서는 따로 제출함)
+docs/
+Reports_20260930/
+CLAUDE.md
+_backup_20260930_backend/
+_backup_20260930_unity/
+
+# 문서 생성 스크립트 (보고서 · 발표자료 · 요약서 · 설문지 · 평가지 · 보고서 그림)
+tools/build_submit_docx.py
+tools/make_final_deck.py
+tools/make_geist_deck.py
+tools/make_summary_docx.py
+tools/make_mobile_survey.py
+tools/mobile_survey_template.html
+tools/make_survey_docx.js
+tools/render_figures.js
+tools/pair_eval_sheet.py

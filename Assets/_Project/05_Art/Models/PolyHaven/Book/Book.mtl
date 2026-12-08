@@ -1,0 +1,16 @@
+newmtl Book_cover
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd Book_cover.jpg
+
+newmtl Book_pages
+Kd 0.940 0.920 0.860
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

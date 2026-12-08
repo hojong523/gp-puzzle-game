@@ -1,0 +1,49 @@
+newmtl Laptop_body
+Kd 0.340 0.350 0.380
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Laptop_deck
+Kd 0.420 0.430 0.460
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Laptop_keyboard
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd Laptop_keyboard.png
+
+newmtl Laptop_pad
+Kd 0.360 0.370 0.400
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Laptop_bezel
+Kd 0.030 0.030 0.035
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Laptop_screen
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd Laptop_screen.png

@@ -1,0 +1,47 @@
+newmtl Case_felt
+Kd 0.460 0.480 0.510
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Case_zip
+Kd 0.080 0.080 0.090
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Pen_black
+Kd 0.070 0.070 0.080
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Pen_metal
+Kd 0.750 0.760 0.780
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Pen_yellow
+Kd 0.980 0.880 0.180
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Pen_cap
+Kd 0.250 0.250 0.270
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

@@ -1,0 +1,24 @@
+newmtl Phone_frame
+Kd 0.550 0.550 0.570
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Phone_glass
+Kd 0.030 0.030 0.035
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl Phone_screen
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+map_Kd Phone_screen.png

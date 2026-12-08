@@ -1,0 +1,23 @@
+newmtl tumbler_body
+Kd 0.200 0.550 0.600
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl tumbler_band
+Kd 0.160 0.420 0.470
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl tumbler_lid
+Kd 0.250 0.270 0.300
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2

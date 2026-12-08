@@ -1,0 +1,21 @@
+newmtl FloorPlant_potted_plant_02_pot
+Kd 1 1 1
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+# unity: double_sided
+map_Kd FloorPlant_potted_plant_02_pot_base.jpg
+map_Bump FloorPlant_potted_plant_02_pot_normal.jpg
+
+newmtl FloorPlant_potted_plant_02_leaves
+Kd 1 1 1
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+# unity: double_sided
+map_Kd FloorPlant_potted_plant_02_leaves_base.jpg
+map_Bump FloorPlant_potted_plant_02_leaves_normal.jpg

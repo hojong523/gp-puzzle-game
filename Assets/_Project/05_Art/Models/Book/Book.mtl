@@ -1,0 +1,23 @@
+newmtl book_cover
+Kd 0.620 0.160 0.160
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl book_pages
+Kd 0.940 0.910 0.820
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
+
+newmtl book_label
+Kd 0.900 0.780 0.400
+Ka 0 0 0
+Ks 0.1 0.1 0.1
+Ns 30
+d 1
+illum 2
