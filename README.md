@@ -1,4 +1,4 @@
-﻿# Graduate Project Game (2학기 컵 배치 퍼즐 프로토타입)
+﻿﻿# Graduate Project Game (2학기 컵 배치 퍼즐 프로토타입)
 
 플레이어가 테이블 위에 장애물(노트북, 스마트폰, 책, 화분)을 배치하면, 서버가 커피컵을 놓을 자리를 정하고 Unity가 그 자리에 컵을 놓는 퍼즐 게임이다.
 목표는 컵이 목표 구역(Target Zone) 안에, 위험한 물건과 충분히 떨어져 놓이도록 장애물을 배치하는 것이다.
@@ -20,7 +20,7 @@ Unity (C#, NativeWebSocket)  <-- WebSocket -->  FastAPI 서버 (Python)  <-->  O
    별: 구역 안 85 이상 3★ / 60 이상 2★ / 그 외 1★, 구역 밖·배치 불가 0★.
 5. 선택된 Region의 대표점 좌표를 서버가 Unity에 넣어 주고(Coordinate Injection), Unity가 그 자리에 컵을 놓아 물리로 안착(θ ≤ 15°)을 판정한다.
 
-자세한 규칙과 스테이지 구성은 [`docs/stage_design.md`](docs/stage_design.md), 프로젝트 원칙은 [`CLAUDE.md`](CLAUDE.md)를 참고한다.
+스테이지 12개의 구성(맥락, 지급 물건, 고정 물건, 목표 구역)은 `Assets/_Project/03_Prefabs/Stages/StageData_0N.asset`에 있다.
 
 ## 실행 방법
 
@@ -50,9 +50,9 @@ macOS / Linux에서는 `source venv/bin/activate`, `cp .env.example .env`를 쓴
 1. Unity Hub에서 **Unity 6000.3.22f1**로 프로젝트 폴더를 연다 (NativeWebSocket은 Package Manager가 Git에서 자동으로 받는다).
 2. (처음 한 번) 메뉴 **Tools > Graduate Game > Create Title Scene**을 실행한다. 시작 화면 씬 `Assets/_Project/01_Scenes/TitleScene.unity`가 만들어지고,
    Build Settings가 TitleScene → SampleScene 순서로 설정된다.
-3. `TitleScene`을 열고 서버를 켠 상태에서 Play를 누른다. 시작 화면 아래에 AI 서버 연결 상태가 표시되고, 연결되면 **시작** 버튼으로 스테이지 선택 화면이 열리고, 카드를 눌러 고른 뒤 오른쪽 아래 **시작하기**를 누르면 그 스테이지부터 게임이 시작된다 (스테이지 추가 방법은 `docs/stage_design.md`).
+3. `TitleScene`을 열고 서버를 켠 상태에서 Play를 누른다. 시작 화면 아래에 AI 서버 연결 상태가 표시되고, 연결되면 **시작** 버튼으로 스테이지 선택 화면이 열리고, 카드를 눌러 고른 뒤 오른쪽 아래 **시작하기**를 누르면 그 스테이지부터 게임이 시작된다 (스테이지는 StageData 에셋을 만들어 `Assets/_Project/Resources/StageCatalog.asset` 목록에 넣으면 추가된다).
    (개발 중에는 `Assets/Scenes/SampleScene.unity`를 바로 열고 Play해도 된다.) 접속 주소는 `PlacementWebSocketClient`의 `serverUrl` (기본 `ws://127.0.0.1:8000/ws/placement`).
-4. 화면 왼쪽 위에 현재 스테이지(`STAGE n / N`, 맥락)와 **메뉴 (ESC)** 버튼이 표시된다. 목표 구역(초록색)은 스테이지마다 위치가 다르다(`docs/stage_design.md`). 지급된 물건을 모두 테이블에 놓고 배치(Enter)를 누르면 화면 위쪽 가운데에 AI 판단의 진행 상황(위험 / 맥락 / 작업 공간)이 나오고, 평가가 끝나면 컵이 놓인 뒤 결과(별, 총점, 실패 시 힌트)가 표시된다.
+4. 화면 왼쪽 위에 현재 스테이지(`STAGE n / N`, 맥락)와 **메뉴 (ESC)** 버튼이 표시된다. 목표 구역(초록색)은 스테이지마다 위치가 다르다. 지급된 물건을 모두 테이블에 놓고 배치(Enter)를 누르면 화면 위쪽 가운데에 AI 판단의 진행 상황(위험 / 맥락 / 작업 공간)이 나오고, 평가가 끝나면 컵이 놓인 뒤 결과(별, 총점, 실패 시 힌트)가 표시된다.
 
 **게임 중 조작**
 - 왼쪽 클릭으로 끌어 놓기, 오른쪽 클릭으로 회수, 되돌리기 / 배치 초기화 버튼 (Ctrl+Z / R)
@@ -124,7 +124,6 @@ python tools\summarize_experiments.py experiment_logs\run_scene_replay.jsonl
 | `schemas.py` | Unity payload와 LLM 응답의 Pydantic v2 모델 |
 | `tools/summarize_experiments.py` | 실험 기록 요약 |
 | `tests/` | pytest 테스트 |
-| `docs/` | 스테이지 설계, 3D 모델 교체 가이드, 이전 방식의 거리 민감도 실험 결과 |
 | `Assets/_Project/` | Unity 스크립트, 프리팹, 스테이지 데이터(`03_Prefabs/Stages/StageData_0N.asset`) |
 
 ## 문제 해결
