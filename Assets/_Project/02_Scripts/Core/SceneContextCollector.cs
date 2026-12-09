@@ -223,7 +223,8 @@ public class SceneContextCollector : MonoBehaviour
             position = new StablePlacementFinder.Vector3Dto(s.transform.position),
             semantic = s.ToPayload(),
             sizeMeters = MeasureSize(s.gameObject),
-            yawDegrees = Mathf.Round(s.transform.eulerAngles.y * 10f) / 10f
+            yawDegrees = Mathf.Round(s.transform.eulerAngles.y * 10f) / 10f,
+            playerPlaced = s.GetComponentInParent<PlayerPlacedObject>() != null
         };
     }
 }

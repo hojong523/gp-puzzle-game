@@ -179,6 +179,7 @@ public class PlacementWebSocketClient : MonoBehaviour
         public string workArea;             // none / small / large: space kept free in front of the object (empty in distance-only mode)
         public string relation;             // none / nearby: used together with the cup in this context (affordance variant only)
         public string contextFit;           // attract_close / attract_reach / neutral / avoid (context-score variant only)
+        public string contextBasis;         // the LLM's one-sentence reason for contextFit (empty when context is not judged)
     }
 
     [Serializable]

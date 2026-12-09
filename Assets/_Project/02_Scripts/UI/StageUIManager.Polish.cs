@@ -31,7 +31,6 @@ public partial class StageUIManager
         SetupMenuButton();
         BuildToast();
         BuildStageBanner();
-        DragFrontArrow.Attach(placementController);
     }
 
     // ---------------- Toast ----------------

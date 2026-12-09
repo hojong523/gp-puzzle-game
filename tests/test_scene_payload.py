@@ -1847,7 +1847,7 @@ def test_object_diag_warns_when_no_candidate_inside_zone(monkeypatch, capsys):
 def test_object_mode_result_carries_ai_judgments(monkeypatch):
     result, _ = _object_flow(monkeypatch, zone_payload(0.8), [judge("Phone_01(Clone)", "high", "large", "스마트폰")])
     assert result["aiJudgments"] == [{"displayName": "스마트폰", "risk": "high", "requiredClearance": "large", "clearanceMeters": 1.0,
-                                      "hazardType": "", "workArea": "", "relation": "", "contextFit": ""}]                 # 거리만 판단한 응답: 종류·작업 공간 없음
+                                      "hazardType": "", "workArea": "", "relation": "", "contextFit": "", "contextBasis": ""}]                 # 거리만 판단한 응답: 종류·작업 공간 없음
 
 
 
@@ -1876,21 +1876,58 @@ def cjudge(name, risk_level="low", clearance="none", work="none", hazard="none",
                                  risk=risk_level, requiredClearance=clearance, workArea=work)
 
 
-def test_work_area_penalty_follows_object_front_and_rotation():
+def test_work_area_penalty_stays_on_player_side_when_rotated():
     j = cjudge("Laptop", work="large")                               # 깊이 0.35 m, 최대 감점 50
     def obj(yaw):
         return SceneObjectDto.model_validate({"objectName": "Laptop", "position": {"x": 0, "y": 0, "z": 0},
                                               "sizeMeters": {"x": 0.3, "y": 0.02, "z": 0.2}, "yawDegrees": yaw})
     p = lambda x, z: evaluator.Vector3Dto(x=x, y=0, z=z)
-    assert evaluator.work_area_penalty(j, obj(0), p(0, -0.2)) == 50.0                      # 앞(-Z) 작업 공간 안
+    assert evaluator.work_area_penalty(j, obj(0), p(0, -0.2)) == 50.0                      # 플레이어 쪽(-Z) 작업 공간 안
     assert evaluator.work_area_penalty(j, obj(0), p(0, 0.3)) == 0.0                        # 뒤쪽
     assert evaluator.work_area_penalty(j, obj(0), p(0.25, -0.2)) == pytest.approx(25.0)    # 옆으로 0.05 m 벗어남
-    assert evaluator.work_area_penalty(j, obj(180), p(0, 0.2)) == pytest.approx(50.0)      # 돌리면 앞쪽도 돈다
-    assert evaluator.work_area_penalty(j, obj(180), p(0, -0.2)) == 0.0
-    assert evaluator.work_area_penalty(j, obj(90), p(-0.2, 0)) == pytest.approx(50.0)      # 90도: 앞쪽이 -X
+    assert evaluator.work_area_penalty(j, obj(180), p(0, -0.2)) == pytest.approx(50.0)     # 돌려도 플레이어 쪽 그대로
+    assert evaluator.work_area_penalty(j, obj(180), p(0, 0.2)) == 0.0
+    assert evaluator.work_area_penalty(j, obj(90), p(-0.2, 0)) == 0.0                      # 옆으로 돌지 않는다
+    assert evaluator.work_area_penalty(j, obj(90), p(0, -0.3)) == pytest.approx(50.0)      # 90도: 바닥 Z 반폭 0.15 앞
+    assert evaluator.work_area_penalty(j, obj(90), p(0.2, -0.3)) == pytest.approx(25.0)    # 90도: 폭 0.2 + 양옆 0.05 밖 0.05
     assert evaluator.work_area_penalty(cjudge("Laptop", work="none"), obj(0), p(0, -0.2)) == 0.0
-    assert evaluator.work_area_penalty(j, obj(None), p(0, -0.2)) == 0.0                    # 방향을 모르면 감점 없음
+    assert evaluator.work_area_penalty(j, obj(None), p(0, -0.2)) == 50.0                   # 방향을 몰라도 회전 0으로 계산
     assert evaluator.work_area_penalty(judge("Laptop", "high", "large"), obj(0), p(0, -0.2)) == 0.0   # 거리만 판단(이전 방식)
+
+
+def _edge_scene(x, z, size=(0.08, 0.02, 0.16), yaw=0.0, placed=True):
+    return ScenePayload.model_validate({
+        "supports": [{"supportName": "Table_01", "sizeMeters": {"x": 2.0, "y": 0.05, "z": 1.2}, "center": {"x": 0, "y": 0.7, "z": 0}}],
+        "objects": [{"objectName": "Phone_01(Clone)", "position": {"x": x, "y": 0.75, "z": z},
+                     "semantic": {"objectType": "Phone"}, "playerPlaced": placed, "yawDegrees": yaw,
+                     "sizeMeters": {"x": size[0], "y": size[1], "z": size[2]}}],
+        "regions": [region("Table_01.R0", 0.0, 0.0, [])]})
+
+
+def test_object_edge_deduction_for_player_objects():
+    assert evaluator.object_edge_deduction(_edge_scene(0.0, 0.0)) == (0.0, "")                 # 가운데: 감점 없음
+    assert evaluator.object_edge_deduction(_edge_scene(0.86, 0.0))[0] == 0.0                   # 바깥면이 가장자리에서 0.1 m
+    # 바깥면이 가장자리에 닿음 (여유 0): 0.3 x 낮은 물건 0.6 x 15 = 2.7
+    assert evaluator.object_edge_deduction(_edge_scene(0.96, 0.0)) == (2.7, "Phone_01(Clone)")
+    # 중심이 가장자리 (절반 걸침): 1 x 0.6 x 15 = 9
+    assert evaluator.object_edge_deduction(_edge_scene(1.0, 0.0))[0] == 9.0
+    # 좁고 높은 물건(텀블러)은 1배: 중심이 앞 가장자리(z = -0.6)
+    assert evaluator.object_edge_deduction(_edge_scene(0.0, -0.6, size=(0.08, 0.2, 0.08)))[0] == 15.0
+    # 돌리면 바닥의 월드 폭으로: 90도 돌린 휴대폰의 X 반폭 0.08, 바깥면이 가장자리
+    assert evaluator.object_edge_deduction(_edge_scene(0.92, 0.0, yaw=90))[0] == 2.7
+    assert evaluator.object_edge_deduction(_edge_scene(1.0, 0.0, placed=False))[0] == 0.0       # 고정 물건은 감점 없음
+
+
+def test_object_edge_deduction_lowers_total_and_breakdown():
+    scene = _edge_scene(1.0, 0.0)
+    variant = frozenset({"safety-first", "additive-score"})
+    sc = evaluator.score_regions_by_judgment(scene, {}, None, variant)[0]
+    assert sc["points"]["objectEdge"] == -9.0
+    assert sc["total"] == pytest.approx(91.0)                      # 100 - 9
+    items = evaluator.score_breakdown(sc["points"])
+    assert items[-1] == {"key": "objectEdge", "label": "물건 걸침 (테이블 끝)", "points": -9.0, "max": 0.0}
+    clean = evaluator.score_regions_by_judgment(_edge_scene(0.0, 0.3), {}, None, variant)[0]
+    assert all(i["key"] != "objectEdge" for i in evaluator.score_breakdown(clean["points"]))
 
 
 def test_edge_penalty_uses_support_bounds():
@@ -1944,7 +1981,7 @@ def test_context_judgment_flow_work_area_hint_and_result(monkeypatch, tmp_path):
     assert "스마트폰의 앞쪽(쓰는 공간)이 목표 구역 쪽을 향하고 있어요" in results[2]["reasoning"]
     assert results[0]["aiJudgments"] == [{"displayName": "스마트폰", "risk": "low", "requiredClearance": "none",
                                           "clearanceMeters": 0.0, "hazardType": "침수·전기", "workArea": "large",
-                                          "relation": "", "contextFit": ""}]
+                                          "relation": "", "contextFit": "", "contextBasis": ""}]
     assert results[0]["edgeSensitivity"] == "medium"
     rec = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
     assert rec["objectJudgments"][0]["workArea"] == "large" and rec["targetJudgment"]["edgeSensitivity"] == "medium"
@@ -2430,10 +2467,28 @@ def test_context_partial_hint_names_the_cause_and_the_object_on_repeat():
     first = evaluator.context_partial_hint(attract, judgments, 1)
     assert "너무 멀어요" in first and "휴대폰" not in first                  # 처음에는 방향만
     again = evaluator.context_partial_hint(attract, judgments, 2, frozenset({"Phone"}))
-    assert "휴대폰은" in again and "0.8 m" in again                          # 다시: 이름, 정책 물건이면 정책 거리 바로 바깥
+    assert "휴대폰을" in again and "0.8 m" in again                          # 다시: 이름, 정책 물건이면 정책 거리 바로 바깥
     assert "떨어뜨려" in evaluator.context_partial_hint(avoid, judgments, 1)   # 피함 물건이 점수를 정하면 떨어뜨리라고
     assert "노트북을" in evaluator.context_partial_hint(avoid, judgments, 2)
     assert evaluator.context_partial_hint({"context": 20.0}, judgments, 1) == evaluator.CONTEXT_PARTIAL_HINT
+
+
+def test_context_hint_does_not_ask_to_move_fixed_objects_and_gives_the_reason():
+    from types import SimpleNamespace as NS
+    scene = ScenePayload.model_validate({
+        "meta": {"spatialContext": "Office"},
+        "objects": [{"objectName": "Laptop_02", "semantic": {"objectType": "Laptop"}},                 # 고정 물건
+                    {"objectName": "Book_01(Clone)", "semantic": {"objectType": "Book"}, "playerPlaced": True}]})
+    judgments = {"Laptop_02": NS(displayName="노트북", contextBasis="업무 중 노트북 옆에서 커피를 마십니다."),
+                 "Book_01(Clone)": NS(displayName="책", contextBasis="업무와 관계없는 책입니다.")}
+    far = {"contextDetails": [("Laptop_02", 1.4, 0.3, "attract_close")]}
+    hint = evaluator.context_partial_hint(far, judgments, 2, frozenset({"Laptop_02"}), scene)
+    assert "옮길 수 없으니" in hint and "노트북을 옮겨" not in hint and "업무 중" in hint
+    assert "AI의 판단: 업무 중 노트북 옆에서 커피를 마십니다" in hint
+    near_book = {"contextDetails": [("Laptop_02", 0.9, 1.0, "attract_close"), ("Book_01(Clone)", 0.1, 0.2, "avoid")]}
+    hint = evaluator.context_partial_hint(near_book, judgments, 2, frozenset({"Laptop_02"}), scene)
+    assert "책을 컵 자리에서 조금 더 떨어뜨려" in hint and "업무와 관계없는 책입니다" in hint
+    assert evaluator.failure_hint(3, ["Laptop_02"], judgments, scene) == evaluator.failure_hint(1, [], judgments, scene)
 
 
 def test_register_partial_counts_repeats_on_the_same_stage():
@@ -2488,7 +2543,10 @@ def test_safety_first_selects_only_allowed_and_context_starts_beyond_d(monkeypat
     assert by["Table_01.R1"]["context"] == pytest.approx(100.0)            # 간격 0.92: D 너머 손 닿는 범위 (0.72~1.07)
     judgments = {"Phone_01(Clone)": sjudge("Phone_01(Clone)", fit="avoid")}
     by = {sc["id"]: sc for sc in evaluator.score_regions_by_judgment(scene, judgments, variant=variant)}
-    assert by["Table_01.R1"]["context"] == pytest.approx(40.0)             # 피함도 D 바깥에서부터: (0.92 - 0.72) / 0.5
+    assert by["Table_01.R1"]["context"] == pytest.approx(66.7, abs=0.1)    # 피함: D 바깥에서부터 0.3 m: (0.92 - 0.72) / 0.3
+    judgments = {"Phone_01(Clone)": sjudge("Phone_01(Clone)", fit="attract_close")}
+    by = {sc["id"]: sc for sc in evaluator.score_regions_by_judgment(scene, judgments, variant=variant)}
+    assert by["Table_01.R1"]["context"] == pytest.approx(100.0)            # 정책 물건의 바로 옆 끌림도 D 너머 손 닿는 범위
 
 
 def test_safety_first_returns_no_safe_placement_when_nothing_allowed(monkeypatch, tmp_path):

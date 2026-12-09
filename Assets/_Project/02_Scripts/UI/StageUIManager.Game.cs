@@ -212,6 +212,15 @@ public partial class StageUIManager
         _lastPlacedCount = placed;
 
         bool popupOpen = resultPopupRoot != null && resultPopupRoot.activeSelf;
+        // The controls hint (bottom-left) would sit on top of the result text; hide it while the popup is open.
+        if (_controlsHint != null && _controlsHint.gameObject.activeSelf == popupOpen)
+            _controlsHint.gameObject.SetActive(!popupOpen);
+        if (!popupOpen && _explainHidden)
+            SetExplanationHidden(false);
+        if (_hideButton != null && _hideButton.gameObject.activeSelf != (popupOpen && _showingAi))
+            _hideButton.gameObject.SetActive(popupOpen && _showingAi);
+        if (popupOpen)
+            ScrollReasoningPages();
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (_tutorialPanel != null && _tutorialPanel.activeSelf) ShowTutorial(false);
@@ -286,7 +295,7 @@ public partial class StageUIManager
                 int best = StageProgress.GetBestAttempts(stage);
                 int tries = Mathf.Max(1, _attempts);
                 scoreText.textWrappingMode = TextWrappingModes.NoWrap;
-                scoreText.text = $"점수 {totalScore:F1} / 100  ·  {next}  ·  시도 {tries}회" + (best > 0 && best < tries ? $" (최소 {best}회)" : "");
+                scoreText.text = $"<size=170%><b>{totalScore:F1}</b></size> / 100  ·  {next}  ·  시도 {tries}회" + (best > 0 && best < tries ? $" (최소 {best}회)" : "");
             }
             else
             {
@@ -308,15 +317,21 @@ public partial class StageUIManager
         else
             CelebrateTargetZone();          // StageUIManager.Polish.cs
 
-        if (finalClear && reasoningText != null)
+        if (reasoningText != null)
         {
-            string breakdown = DescribeScoreBreakdown();
-            if (breakdown.Length > 0)
-                reasoningText.text = (reasoningText.text ?? "").TrimEnd() + "\n" + breakdown;
+            SplitServerReasoning(reasoningText.text, finalClear, out _resultMain, out _resultHint);
+            _showingHint = false;
+            reasoningText.text = ComposeResultText();
         }
         _resultReasoning = reasoningText != null ? reasoningText.text : "";
         _showingAi = false;
+        SetExplanationHidden(false);
         AiJudgmentOverlay.Hide();
+        if (_hintButton != null)
+        {
+            _hintButton.gameObject.SetActive(!string.IsNullOrEmpty(_resultHint));
+            _hintButtonLabel.text = "힌트 보기";
+        }
         PlacementWebSocketClient.AiJudgment[] judgments = webSocketClient != null ? webSocketClient.LastAiJudgments : null;
         if (_aiButton != null)
         {
@@ -325,27 +340,150 @@ public partial class StageUIManager
         }
     }
 
-    // Points per item from the server (additive scoring), e.g. "목표 구역 28/30 · 맥락 6/20", plus the item that lost the most.
-    // Empty when the server did not send a breakdown (other scoring modes).
+    // ---------------- Result text ----------------
+    // Sections instead of bullets (2nd user test feedback): 배치 결과 / 항목별 점수 (name left, points right, losses coloured) /
+    // 개선 힌트 (only after '힌트 보기', so it is read on purpose). The server's lines are sorted into these sections.
+    private string _resultMain, _resultHint;
+    private bool _showingHint;
+    private Button _hintButton, _hideButton;
+    private TextMeshProUGUI _hintButtonLabel, _hideButtonLabel, _pageLabel;
+    private bool _explainHidden;
+    private int _reasoningPage = 1;
+
+    private const string GoodColor = "#7CE08A", BadColor = "#FF7A70", WarnColor = "#FFB454", HintColor = "#FFE3A0", MutedColor = "#9AA4B8";
+
+    private static void SplitServerReasoning(string text, bool finalClear, out string main, out string hint)
+    {
+        var mainLines = new List<string>();
+        var hintLines = new List<string>();
+        bool inHint = false;
+        foreach (string raw in (text ?? "").Replace("\r", "").Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0)
+                continue;
+            bool bullet = line.StartsWith("•");
+            if (bullet)
+                line = line.Substring(1).Trim();
+            if (bullet)
+                inHint = line.StartsWith("힌트:");
+            if (line.StartsWith("종합 판정:"))
+                continue;                                  // the score and stars are shown in the popup itself
+            if (line.StartsWith("힌트:"))
+                line = line.Substring(3).Trim();
+            if (line.StartsWith("목표 위치:"))
+                line = line.Substring(6).Trim();
+            // A line about the table edge deduction is something to act on: it goes with the hints.
+            if (inHint || line.Contains("테이블 가장자리") || line.Contains("테이블 끝"))
+                hintLines.Add(line);
+            else
+                mainLines.Add(line);
+        }
+        string mark = finalClear ? $"<color={GoodColor}>●</color> " : $"<color={BadColor}>●</color> ";
+        main = mainLines.Count > 0 ? mark + string.Join("\n", mainLines) : "";
+        hint = string.Join("\n", hintLines);
+    }
+
+    private string ComposeResultText()
+    {
+        var sb = new StringBuilder();
+        if (!string.IsNullOrEmpty(_resultMain))
+            sb.Append("<b>배치 결과</b>\n").Append(_resultMain);
+        string breakdown = DescribeScoreBreakdown();
+        if (breakdown.Length > 0)
+            sb.Append(sb.Length > 0 ? "\n\n" : "").Append(breakdown);
+        if (!string.IsNullOrEmpty(_resultHint))
+        {
+            sb.Append(sb.Length > 0 ? "\n\n" : "");
+            if (_showingHint)
+                sb.Append($"<b><color={HintColor}>개선 힌트</color></b>\n<color={HintColor}>{_resultHint}</color>");
+            else
+                sb.Append($"<color={MutedColor}>막히면 '힌트 보기'를 눌러 보세요.</color>");
+        }
+        return sb.ToString();
+    }
+
+    // Points per item from the server (additive scoring): name on the left, points on the right, lost points coloured,
+    // then the item that lost the most. Empty when the server did not send a breakdown (other scoring modes).
     private string DescribeScoreBreakdown()
     {
         PlacementWebSocketClient.ScoreItem[] items = webSocketClient != null ? webSocketClient.LastScoreBreakdown : null;
         if (items == null || items.Length == 0)
             return "";
-        var sb = new StringBuilder("• 항목별 점수\n");
+        var sb = new StringBuilder("<b>항목별 점수</b>");
         PlacementWebSocketClient.ScoreItem worst = null;
-        int perRow = items.Length > 3 ? (items.Length + 1) / 2 : items.Length;
-        for (int i = 0; i < items.Length; i++)
+        foreach (PlacementWebSocketClient.ScoreItem item in items)
         {
-            PlacementWebSocketClient.ScoreItem item = items[i];
-            if (i > 0) sb.Append(i % perRow == 0 ? "\n" : " · ");
-            sb.Append($"{item.label} {item.points:0.#}/{item.max:0}");
-            if (worst == null || item.max - item.points > worst.max - worst.points)
+            float lost = item.max - item.points;
+            string value = item.max > 0f ? $"{item.points:0.#} / {item.max:0}" : $"{item.points:0.#}";
+            string color = item.max <= 0f ? BadColor : lost >= 5f ? WarnColor : null;
+            string line = $"{item.label}<pos=62%>{value}";
+            sb.Append("\n").Append(color != null ? $"<color={color}>{line}</color>" : line);
+            if (worst == null || lost > worst.max - worst.points)
                 worst = item;
         }
         if (worst != null && worst.max - worst.points >= 1f)
-            sb.Append($"\n가장 많이 잃은 항목: {worst.label} (-{worst.max - worst.points:0.#}점)");
+            sb.Append($"\n<color={BadColor}><b>가장 많이 잃은 항목</b><pos=62%>{worst.label} -{worst.max - worst.points:0.#}점</color>");
         return sb.ToString();
+    }
+
+    private void ToggleHint()
+    {
+        if (reasoningText == null)
+            return;
+        _showingHint = !_showingHint;
+        _hintButtonLabel.text = _showingHint ? "힌트 숨기기" : "힌트 보기";
+        _resultReasoning = ComposeResultText();
+        if (!_showingAi)
+            reasoningText.text = _resultReasoning;
+        GameSfx.Play(GameSfx.Sound.Click);
+    }
+
+    // '설명 숨기기' while the AI judgment view is on: the popup and its text fade out so the table and the drawn
+    // judgments can be seen; the button (outside the popup) brings them back.
+    private void SetExplanationHidden(bool hidden)
+    {
+        _explainHidden = hidden;
+        if (resultPopupRoot != null)
+        {
+            CanvasGroup group = resultPopupRoot.GetComponent<CanvasGroup>();
+            if (group == null)
+                group = resultPopupRoot.AddComponent<CanvasGroup>();
+            group.alpha = hidden ? 0f : 1f;
+            group.blocksRaycasts = !hidden;
+            group.interactable = !hidden;
+        }
+        if (_hideButtonLabel != null)
+            _hideButtonLabel.text = hidden ? "설명 보기" : "설명 숨기기";
+    }
+
+    // Long text (AI judgments) is shown in pages that fit under the popup; the mouse wheel turns them.
+    private void ScrollReasoningPages()
+    {
+        if (reasoningText == null || reasoningText.overflowMode != TextOverflowModes.Page)
+            return;
+        float wheel = Input.mouseScrollDelta.y;
+        if (Mathf.Abs(wheel) < 0.01f)
+            return;
+        int pages = Mathf.Max(1, reasoningText.textInfo.pageCount);
+        _reasoningPage = Mathf.Clamp(_reasoningPage + (wheel < 0f ? 1 : -1), 1, pages);
+        reasoningText.pageToDisplay = _reasoningPage;
+        UpdatePageLabel();
+    }
+
+    private void UpdatePageLabel()
+    {
+        if (_pageLabel == null || reasoningText == null)
+            return;
+        bool paged = reasoningText.overflowMode == TextOverflowModes.Page && reasoningText.textInfo.pageCount > 1;
+        _pageLabel.gameObject.SetActive(paged && !_explainHidden);
+        if (!paged)
+            return;
+        _pageLabel.text = $"마우스 휠: 더 보기  {_reasoningPage} / {reasoningText.textInfo.pageCount}";
+        RectTransform text = reasoningText.rectTransform, label = _pageLabel.rectTransform;
+        label.anchorMin = label.anchorMax = text.anchorMin;
+        label.pivot = new Vector2(1f, 1f);
+        label.anchoredPosition = new Vector2(text.anchoredPosition.x + text.rect.width * 0.5f, text.anchoredPosition.y - text.rect.height - 4f);
     }
 
     // Called at the end of ShowSubmitFailedPopup.
@@ -354,6 +492,8 @@ public partial class StageUIManager
         SoftenResultTitle();
         if (_aiButton != null)
             _aiButton.gameObject.SetActive(false);
+        if (_hintButton != null)
+            _hintButton.gameObject.SetActive(false);
         GameSfx.Play(GameSfx.Sound.Fail);
     }
 
@@ -442,8 +582,18 @@ public partial class StageUIManager
         back.pivot = new Vector2(0.5f, 0.5f);
         // Same centre as the text rect (the popup's centre), as wide as the text rect plus padding (at least the popup's
         // width, LayoutReasoningText), as tall as the text.
-        back.anchoredPosition = new Vector2(text.anchoredPosition.x, text.anchoredPosition.y + bounds.center.y);
-        back.sizeDelta = new Vector2(text.rect.width + 2f * ReasoningPadX, bounds.size.y + 32f);
+        if (reasoningText.overflowMode == TextOverflowModes.Page)
+        {
+            // Paged: the backdrop covers the whole text rect and the page label under it.
+            back.anchoredPosition = new Vector2(text.anchoredPosition.x, text.anchoredPosition.y - text.rect.height * 0.5f - 14f);
+            back.sizeDelta = new Vector2(text.rect.width + 2f * ReasoningPadX, text.rect.height + 60f);
+        }
+        else
+        {
+            back.anchoredPosition = new Vector2(text.anchoredPosition.x, text.anchoredPosition.y + bounds.center.y);
+            back.sizeDelta = new Vector2(text.rect.width + 2f * ReasoningPadX, bounds.size.y + 32f);
+        }
+        UpdatePageLabel();
     }
 
     // Bullet lines ("• ...") get a hanging indent so a wrapped line starts under the text, not under the bullet.
@@ -515,7 +665,12 @@ public partial class StageUIManager
         text.anchoredPosition = new Vector2(0f, -top);
         // At least the popup's inner width, so the backdrop below lines up with the popup's edges.
         float width = Mathf.Min(_reasoningMaxWidth, Mathf.Max(size.x + 4f, popup.rect.width - 2f * ReasoningPadX));
-        text.sizeDelta = new Vector2(width, Mathf.Max(size.y, 10f));
+        // Still too tall at the smallest size: show it in pages that fit (mouse wheel, ScrollReasoningPages).
+        bool paged = size.y > available;
+        reasoningText.overflowMode = paged ? TextOverflowModes.Page : TextOverflowModes.Overflow;
+        _reasoningPage = 1;
+        reasoningText.pageToDisplay = 1;
+        text.sizeDelta = new Vector2(width, paged ? available - 34f : Mathf.Max(size.y, 10f));
     }
 
     private void BuildAiJudgmentButton()
@@ -530,6 +685,26 @@ public partial class StageUIManager
             ToggleAiJudgments);
         _aiButtonLabel = _aiButton.GetComponentInChildren<TextMeshProUGUI>();
         _aiButton.gameObject.SetActive(false);
+
+        _hintButton = CreatePanelButton(popup, "HintButton", "힌트 보기", new Vector2(0f, 1f), new Vector2(10f, -10f), new Vector2(150f, 46f), 21f,
+            ToggleHint);
+        _hintButtonLabel = _hintButton.GetComponentInChildren<TextMeshProUGUI>();
+        _hintButton.gameObject.SetActive(false);
+
+        if (_overlayRoot != null)
+        {
+            // Outside the popup so it stays visible while the popup is hidden. Bottom-left corner: the controls hint that
+            // normally sits there is hidden while the result popup is open, and the result text below the popup is centred.
+            _hideButton = CreatePanelButton(_overlayRoot, "HideExplanationButton", "설명 숨기기", new Vector2(0f, 0f), new Vector2(24f, 24f),
+                new Vector2(220f, 56f), 22f, () => SetExplanationHidden(!_explainHidden));
+            _hideButtonLabel = _hideButton.GetComponentInChildren<TextMeshProUGUI>();
+            _hideButton.gameObject.SetActive(false);
+        }
+
+        _pageLabel = CreateBoxText(popup, "", 18f, FontStyles.Normal, Vector2.zero, new Vector2(360f, 28f));
+        _pageLabel.alignment = TextAlignmentOptions.TopRight;
+        _pageLabel.color = new Color(0.75f, 0.8f, 0.9f, 1f);
+        _pageLabel.gameObject.SetActive(false);
     }
 
     private void ToggleAiJudgments()
@@ -537,6 +712,8 @@ public partial class StageUIManager
         if (reasoningText == null)
             return;
         _showingAi = !_showingAi;
+        if (!_showingAi)
+            SetExplanationHidden(false);
         reasoningText.text = _showingAi ? DescribeAiJudgments() : _resultReasoning;
         _aiButtonLabel.text = _showingAi ? "결과 보기" : "AI 판단 보기";
         // 테이블 위에 서버 규칙을 그린다 (정책 거리 원, 작업 공간, 후보 자리 점수). 결과 창이 닫히면 사라진다.
@@ -547,6 +724,8 @@ public partial class StageUIManager
     private string DescribeAiJudgments()
     {
         var sb = new StringBuilder("AI가 판단한 물건별 위험과 필요한 공간\n");
+        string situation = ObjectNames.Context(inventoryManager != null ? inventoryManager.CurrentStageData : null);
+        if (string.IsNullOrEmpty(situation)) situation = "이 상황";
         foreach (PlacementWebSocketClient.AiJudgment j in webSocketClient.LastAiJudgments)
         {
             string risk = LevelLabel(j.risk);
@@ -554,13 +733,17 @@ public partial class StageUIManager
             string need = j.clearanceMeters > 0f ? $"컵과 {j.clearanceMeters:0.0} m 이상" : "가까워도 괜찮음";
             string work = j.workArea == "large" ? " · 앞 공간 넓게" : j.workArea == "small" ? " · 앞 공간 조금" : "";
             string near = j.relation == "nearby" ? " · 함께 쓰니 가까이" : "";
-            if (j.contextFit == "attract_close") near = " · 함께 써서 바로 옆";
-            else if (j.contextFit == "attract_reach") near = " · 함께 써서 손 닿는 곳";
-            else if (j.contextFit == "avoid") near = " · 이 상황에선 떨어뜨림";
+            if (j.contextFit == "attract_close") near = $" · {situation}: 함께 써서 가까이";
+            else if (j.contextFit == "attract_reach") near = $" · {situation}: 함께 써서 손 닿는 곳";
+            else if (j.contextFit == "avoid") near = $" · {situation}: 컵과 떨어뜨림";
             sb.Append($"\n• {j.displayName}: {kind}위험 {risk} · {need}");
             string extra = (work + near).TrimStart(' ', '·');
             if (extra.Length > 0)
                 sb.Append($"\n{extra.Trim()}");
+            // The LLM's reason for the context judgment, so the player can see why (2nd user test: context was hard to read).
+            if ((j.contextFit == "attract_close" || j.contextFit == "attract_reach" || j.contextFit == "avoid") &&
+                !string.IsNullOrEmpty(j.contextBasis))
+                sb.Append($"\n<color=#9AA4B8>이유: {j.contextBasis.Trim()}</color>");
         }
         string edge = webSocketClient.LastEdgeSensitivity;
         if (!string.IsNullOrEmpty(edge))
@@ -762,35 +945,83 @@ public partial class StageUIManager
     }
 
     // ---------------- Tutorial ----------------
+    // Four short pages with Prev / Next (2nd user test: 4 of 5 players skipped the one-page text and did not know what to do).
+    private static readonly string[] TutorialTitles =
+    {
+        "1 / 4   목표: 컵을 초록 구역에",
+        "2 / 4   물건 놓기",
+        "3 / 4   AI가 자리를 정하는 기준",
+        "4 / 4   별과 감점",
+    };
+
+    private static readonly string[] TutorialPages =
+    {
+        "커피컵은 직접 놓지 않습니다.\n" +
+        "물건을 테이블에 놓고 <b>배치</b>를 누르면\n<b>AI가 커피컵을 놓을 자리</b>를 정합니다.\n\n" +
+        "컵이 <color=#7CE08A><b>초록색 목표 구역</b></color> 안에 놓이면 성공입니다.\n" +
+        "AI가 구역을 고르도록 물건을 알맞게 배치해 보세요.",
+
+        "• 아래 인벤토리의 물건을 <b>끌어서</b> 테이블 위에 놓습니다.\n   지급된 물건은 모두 놓아야 합니다.\n" +
+        "• 끄는 중에 <b>Q/E</b> 키나 <b>마우스 휠</b>로 돌립니다.\n" +
+        "• <b>오른쪽 클릭</b>: 놓은 물건 회수  · <b>Ctrl+Z</b>: 되돌리기\n" +
+        "• 다 놓았으면 <b>배치</b> 버튼(<b>Enter</b>)을 누릅니다.",
+
+        "• <color=#FF7A70><b>커피에 약한 물건</b></color>(노트북, 스마트폰 같은 전자기기) 가까이에는\n   컵을 두지 않습니다.\n" +
+        "• <color=#6FA8FF><b>작업 공간</b></color>: 노트북·식기 트레이처럼 쓰는 물건은 <b>플레이어 쪽(화면 아래) 앞</b>에\n" +
+        "   손을 둘 자리가 필요합니다. 컵이 그 자리를 막으면 점수가 깎입니다.\n   물건을 돌려도 작업 공간은 항상 플레이어 쪽입니다.\n" +
+        "• <b>상황</b>(식사·업무·공부)에 맞는 자리를 더 좋게 봅니다.",
+
+        "컵이 구역 안에 놓이면 항목별 점수로 별(최대 3개)을 받습니다.\n\n" +
+        "• 물건이 <b>테이블 끝</b>에 걸쳐 있으면 떨어질 수 있어 감점됩니다.\n" +
+        "   끝에서 10 cm 넘게 안쪽에 두면 감점이 없습니다.\n" +
+        "   텀블러처럼 좁고 높은 물건은 더 크게 깎입니다.\n" +
+        "• 막히면 결과 화면의 <b>힌트 보기</b>와 <b>AI 판단 보기</b>를 눌러 보세요.\n" +
+        "   AI가 본 위험 거리(빨강·주황 원)와 작업 공간(파랑 사각형)이 보입니다.",
+    };
+
+    private int _tutorialPage;
+    private TextMeshProUGUI _tutorialTitle, _tutorialBody;
+    private Button _tutorialPrev;
+    private TextMeshProUGUI _tutorialNextLabel;
+
     private GameObject BuildTutorial()
     {
         RectTransform panel = CreateOverlay("Tutorial");
         if (panel == null)
             return null;
-        RectTransform box = CreateBox(panel, new Vector2(1000f, 640f));
-        CreateBoxText(box, "AI 컵 배치 퍼즐 플레이 방법", 40f, FontStyles.Bold, new Vector2(0f, 255f), new Vector2(920f, 64f));
-        const string gap = "\n<size=45%> </size>\n";
-        TextMeshProUGUI body = CreateBoxText(box,
-            "1. <indent=1.4em>아래 인벤토리의 물건을 끌어 테이블 위에 놓으세요.\n" +
-            "지급된 물건은 모두 놓아야 합니다.\n" +
-            "끄는 중에는 Q/E 키나 마우스 휠로 돌릴 수 있습니다.</indent>" + gap +
-            "2. <indent=1.4em>배치 버튼을 누르면 AI가 물건들을 살펴보고\n" +
-            "커피컵을 놓을 자리를 정합니다.</indent>" + gap +
-            "3. <indent=1.4em>컵이 초록색 목표 구역 안에 놓이면 성공!\n" +
-            "위험한 물건이 구역 가까이 있으면\n" +
-            "AI가 컵을 다른 곳에 둡니다.</indent>" + gap +
-            "위험한 물건을 구역에서 멀리 둘수록 별을 더 받습니다.",
-            26f, FontStyles.Normal, new Vector2(0f, 0f), new Vector2(900f, 420f));
-        body.alignment = TextAlignmentOptions.TopLeft;
-        CreatePanelButton(box, "Close", "시작하기", new Vector2(0.5f, 0.5f), new Vector2(0f, -255f), new Vector2(300f, 68f), 28f, () => ShowTutorial(false));
+        RectTransform box = CreateBox(panel, new Vector2(1060f, 600f));
+        _tutorialTitle = CreateBoxText(box, "", 38f, FontStyles.Bold, new Vector2(0f, 235f), new Vector2(980f, 64f));
+        _tutorialBody = CreateBoxText(box, "", 26f, FontStyles.Normal, new Vector2(0f, 10f), new Vector2(960f, 360f));
+        _tutorialBody.alignment = TextAlignmentOptions.MidlineLeft;
+        _tutorialBody.lineSpacing = 12f;
+        _tutorialPrev = CreatePanelButton(box, "Prev", "이전", new Vector2(0.5f, 0.5f), new Vector2(-170f, -235f), new Vector2(220f, 64f), 26f,
+            () => SetTutorialPage(_tutorialPage - 1));
+        Button next = CreatePanelButton(box, "Next", "다음", new Vector2(0.5f, 0.5f), new Vector2(170f, -235f), new Vector2(220f, 64f), 26f,
+            () =>
+            {
+                if (_tutorialPage < TutorialPages.Length - 1) SetTutorialPage(_tutorialPage + 1);
+                else ShowTutorial(false);
+            });
+        _tutorialNextLabel = next.GetComponentInChildren<TextMeshProUGUI>();
         panel.gameObject.SetActive(false);
         return panel.gameObject;
+    }
+
+    private void SetTutorialPage(int page)
+    {
+        _tutorialPage = Mathf.Clamp(page, 0, TutorialPages.Length - 1);
+        if (_tutorialTitle != null) _tutorialTitle.text = TutorialTitles[_tutorialPage];
+        if (_tutorialBody != null) _tutorialBody.text = TutorialPages[_tutorialPage];
+        if (_tutorialPrev != null) _tutorialPrev.interactable = _tutorialPage > 0;
+        if (_tutorialNextLabel != null) _tutorialNextLabel.text = _tutorialPage < TutorialPages.Length - 1 ? "다음" : "시작하기";
     }
 
     private void ShowTutorial(bool show)
     {
         if (_tutorialPanel == null)
             return;
+        if (show)
+            SetTutorialPage(0);
         _tutorialPanel.SetActive(show);
         SetInputLock(show);
         if (!show)

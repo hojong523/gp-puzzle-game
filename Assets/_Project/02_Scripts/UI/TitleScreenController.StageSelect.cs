@@ -17,7 +17,7 @@ public partial class TitleScreenController
     [Tooltip("Start opens the stage select screen. Off: Start loads the game scene from the first stage.")]
     public bool useStageSelect = true;
     [Tooltip("Locked 'coming soon' cards shown after the real stages.")]
-    public int comingSoonSlots = 2;
+    public int comingSoonSlots = 0;
     [Tooltip("Extra darkening over the title background on the stage select screen (0 = none).")]
     [Range(0f, 1f)] public float stageSelectDim = 0.35f;
     [Tooltip("Stages open in order (clear the previous stage to open the next). In the Editor all stages stay open " +

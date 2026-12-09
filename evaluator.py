@@ -1504,7 +1504,8 @@ MAX_PENALTY = {"low": 20.0, "medium": 50.0, "high": 90.0}
 CLEARANCE_LABEL = {"none": "필요 없음", "small": "조금", "medium": "보통", "large": "많이"}
 
 # 다요인 판단 (기본)에서 더해지는 서버 규칙. 판단은 LLM, 아래 수치의 적용은 서버가 한다.
-#   작업 공간: 물건 앞쪽(물건 자체 -Z 방향, 회전을 따름)에 폭 = 물건 폭 + 양옆 WORK_AREA_SIDE_M, 깊이 = WORK_AREA_DEPTH_M인 직사각형.
+#   작업 공간: 물건의 플레이어 쪽(월드 -Z, 물건을 돌려도 바뀌지 않음)에 폭 = 물건 폭(돌린 뒤 X 폭) + 양옆 WORK_AREA_SIDE_M,
+#     깊이 = WORK_AREA_DEPTH_M인 직사각형.
 #     감점 = WORK_AREA_PENALTY * max(0, 1 - 직사각형 밖 거리 / WORK_AREA_SOFT_M)   (안이면 최대 감점)
 #   가장자리: 컵 후보 자리에서 지지면 가장자리까지의 거리.
 #     감점 = EDGE_PENALTY * max(0, 1 - 가장자리 거리 / EDGE_MARGIN_M)
@@ -1515,6 +1516,16 @@ WORK_AREA_SIDE_M = 0.05
 WORK_AREA_SOFT_M = 0.1
 EDGE_MARGIN_M = {"low": 0.0, "medium": 0.15, "high": 0.25}
 EDGE_PENALTY = {"low": 0.0, "medium": 15.0, "high": 25.0}
+#   물건 가장자리 감점 (플레이어가 놓은 물건, 2차 테스트 피드백): 물건 바깥면에서 지지면 가장자리까지의 여유 m.
+#     m >= OBJECT_EDGE_SAFE_M이면 0, 0 <= m < OBJECT_EDGE_SAFE_M이면 0 ~ OBJECT_EDGE_NEAR_FRAC,
+#     밖으로 걸치면(m < 0) OBJECT_EDGE_NEAR_FRAC ~ 1 (물건 중심이 가장자리에 닿으면 1).
+#     좁고 높은 물건(높이 >= 바닥 짧은 변 * OBJECT_TALL_RATIO)은 1배, 그 외는 OBJECT_LOW_WEIGHT배.
+#     감점 = OBJECT_EDGE_POINTS * 가장 나쁜 물건의 (비율 * 배율). 모든 후보에 같으므로 자리 선택은 바꾸지 않고 총점(별)만 깎는다.
+OBJECT_EDGE_SAFE_M = 0.1
+OBJECT_EDGE_NEAR_FRAC = 0.3
+OBJECT_EDGE_POINTS = 15.0
+OBJECT_TALL_RATIO = 1.5
+OBJECT_LOW_WEIGHT = 0.6
 # 함께 쓰는 관계 (PLACEMENT_PROMPT_VARIANT=affordance). 판단은 LLM, 아래 수치의 적용은 서버가 한다.
 #   relation이 nearby인 물건은 목표 물체와 함께 쓰므로 가까이 있어야 자연스럽다.
 #   가까운 범위의 끝 = 필요 거리(CLEARANCE_M) + 물건 크기의 절반(긴 변) + NEARBY_RANGE_M  (거리는 물건 중심까지)
@@ -1537,6 +1548,7 @@ RELATION_LABEL = {"none": "관계없음", "nearby": "함께 씀 (가까이)"}
 #   (가중합에서 맥락 점수가 높은 위험한 자리가 뽑히지 않게). 모든 후보가 제외되면 제약 없이 고른다 (기록에 표시).
 CONTEXT_FIT_RANGE_M = {"attract_close": (0.0, 0.2), "attract_reach": (0.1, 0.45)}
 CONTEXT_AVOID_M = 0.5
+CONTEXT_AVOID_POLICY_M = 0.3   # 정책 물건의 피함: 정책 거리 D 밖에서 이만큼 더 떨어지면 만족 (가운데 목표에서도 닿을 수 있는 거리)
 CONTEXT_FIT_SOFT_M = 0.25
 CONTEXT_SCORE_WEIGHTS = (0.3, 0.5, 0.2)
 HARD_EXCLUDE_RATIO = 0.5
@@ -1598,18 +1610,25 @@ def region_safety(region, judgments: dict, skip: frozenset = frozenset()) -> tup
     return round(safety, 1), details
 
 
+def footprint_half(obj) -> tuple:
+    """물건 바닥의 월드 X·Z 반폭 (m). 물건 자체 크기를 수직축 회전만큼 돌린 직사각형을 감싸는 축 정렬 상자."""
+    yaw = math.radians(obj.yawDegrees or 0.0)
+    w, d = obj.sizeMeters.x / 2, obj.sizeMeters.z / 2
+    c, s = abs(math.cos(yaw)), abs(math.sin(yaw))
+    return w * c + d * s, w * s + d * c
+
+
 def work_area_penalty(judgment, obj, point) -> float:
-    """물건 앞쪽 작업 공간에 컵 후보 자리가 걸리면 감점. 판단이 없거나 물건의 방향·크기를 모르면 0."""
+    """물건의 플레이어 쪽(월드 -Z) 작업 공간에 컵 후보 자리가 걸리면 감점. 판단이 없거나 물건의 크기를 모르면 0.
+    물건을 돌려도 작업 공간은 플레이어 쪽에 있다 (2차 테스트 피드백)."""
     level = getattr(judgment, "workArea", "none")
     depth = WORK_AREA_DEPTH_M.get(level, 0.0)
-    if depth <= 0.0 or obj is None or obj.yawDegrees is None or not _known_size(obj.sizeMeters):
+    if depth <= 0.0 or obj is None or not _known_size(obj.sizeMeters):
         return 0.0
-    yaw = math.radians(obj.yawDegrees)
-    dx, dz = point.x - obj.position.x, point.z - obj.position.z
-    lx = dx * math.cos(yaw) - dz * math.sin(yaw)          # 월드 -> 물건 자체 좌표 (Unity 수직축 회전의 역변환)
-    lz = dx * math.sin(yaw) + dz * math.cos(yaw)
-    half_w = obj.sizeMeters.x / 2 + WORK_AREA_SIDE_M
-    front = -obj.sizeMeters.z / 2                          # 물건 앞쪽 면 (-Z)
+    ex, ez = footprint_half(obj)
+    lx, lz = point.x - obj.position.x, point.z - obj.position.z
+    half_w = ex + WORK_AREA_SIDE_M
+    front = -ez                                            # 물건의 플레이어 쪽 면 (-Z)
     out_x = max(0.0, abs(lx) - half_w)
     out_z = max(0.0, (front - depth) - lz, lz - front)
     outside = math.hypot(out_x, out_z)
@@ -1673,14 +1692,16 @@ def context_fit(judgment, obj, distance: float, level: str = None, clearance: fl
     gap = object_gap(obj, distance)
     if level in CONTEXT_FIT_RANGE_M:
         lo, hi = CONTEXT_FIT_RANGE_M[level]
+        if clearance is not None:                  # safety-first 정책 물건: 바로 옆에 둘 수 없으므로 끌림은 모두 D 바로 바깥의 손 닿는 범위
+            lo, hi = CONTEXT_FIT_RANGE_M["attract_reach"]
         clearance_gap = object_gap(obj, clearance if clearance is not None else CLEARANCE_M.get(judgment.requiredClearance, 0.0))
         if clearance_gap > lo:                     # 위험 거리 안쪽으로 끌어당기지 않는다
             lo, hi = clearance_gap, clearance_gap + (hi - lo)
         outside = max(0.0, lo - gap, gap - hi)
         return max(0.0, 1.0 - outside / CONTEXT_FIT_SOFT_M)
     if level == "avoid":
-        if clearance is not None:                  # safety-first 정책 물건: 정책 거리 바깥에서부터 멀어질수록 좋다
-            gap = max(0.0, gap - object_gap(obj, clearance))
+        if clearance is not None:                  # safety-first 정책 물건: D 바깥에서부터 CONTEXT_AVOID_POLICY_M 더 떨어지면 만족 (2차 테스트 피드백)
+            return min(1.0, max(0.0, gap - object_gap(obj, clearance)) / CONTEXT_AVOID_POLICY_M)
         return min(1.0, gap / CONTEXT_AVOID_M)
     return None
 
@@ -1849,6 +1870,44 @@ def edge_penalty(target, distance) -> float:
     return EDGE_PENALTY.get(target.edgeSensitivity, 0.0) * max(0.0, 1.0 - distance / margin)
 
 
+def object_edge_fraction(scene: ScenePayload, obj) -> float:
+    """플레이어가 놓은 물건 하나의 가장자리 위험 비율 (0~1, 높이 배율 포함). 지지면·크기를 모르면 0."""
+    if not getattr(obj, "playerPlaced", False) or not _known_size(obj.sizeMeters):
+        return 0.0
+    support = None
+    for s in scene.supports:
+        if s.center is None:
+            continue
+        if abs(obj.position.x - s.center.x) <= s.sizeMeters.x / 2 and abs(obj.position.z - s.center.z) <= s.sizeMeters.z / 2:
+            support = s
+            break
+    if support is None:
+        return 0.0
+    ex, ez = footprint_half(obj)
+    mx = support.sizeMeters.x / 2 - (abs(obj.position.x - support.center.x) + ex)
+    mz = support.sizeMeters.z / 2 - (abs(obj.position.z - support.center.z) + ez)
+    margin, half = (mx, ex) if mx <= mz else (mz, ez)
+    if margin >= OBJECT_EDGE_SAFE_M:
+        return 0.0
+    if margin >= 0.0:
+        frac = OBJECT_EDGE_NEAR_FRAC * (1.0 - margin / OBJECT_EDGE_SAFE_M)
+    else:
+        frac = OBJECT_EDGE_NEAR_FRAC + (1.0 - OBJECT_EDGE_NEAR_FRAC) * min(1.0, -margin / half if half > 0 else 1.0)
+    base = min(obj.sizeMeters.x, obj.sizeMeters.z)
+    tall = base > 0 and obj.sizeMeters.y >= base * OBJECT_TALL_RATIO
+    return frac * (1.0 if tall else OBJECT_LOW_WEIGHT)
+
+
+def object_edge_deduction(scene: ScenePayload) -> tuple:
+    """(감점, 가장 나쁜 물건 이름 또는 ""). 플레이어가 지지면 가장자리에 놓은 물건의 떨어질 위험."""
+    worst, name = 0.0, ""
+    for o in scene.objects:
+        f = object_edge_fraction(scene, o)
+        if f > worst:
+            worst, name = f, o.objectName
+    return round(OBJECT_EDGE_POINTS * worst, 1), name
+
+
 def score_regions_by_judgment(scene: ScenePayload, judgments: dict, target=None, variant: frozenset = frozenset()) -> list:
     """후보마다 근접도·안전·총점·구역 안 여부를 계산해 총점 높은 순으로 반환한다.
     안전 = 물건 거리 감점(details) x 작업 공간 감점(work) x 함께 쓰는 물건과 먼 감점(near) x 가장자리 감점(edge).
@@ -1858,6 +1917,7 @@ def score_regions_by_judgment(scene: ScenePayload, judgments: dict, target=None,
     safety_first = safety_first_enabled(variant)
     policy = policy_objects(scene) if safety_first else frozenset()
     distance = safety_distance() if safety_first else None
+    object_edge = object_edge_deduction(scene)
     scored = []
     for r in scene.regions:
         safety, details = region_safety(r, judgments, policy)
@@ -1894,8 +1954,10 @@ def score_regions_by_judgment(scene: ScenePayload, judgments: dict, target=None,
                          total=round(prox * wp + safety * ws + context * wc, 1))
             if additive_enabled(variant):         # 점수 쌓기: 항목별 점수의 합. 안전은 거리·작업 공간·가장자리 점수를 100점으로 환산
                 pts = additive_points(r, judgments, objects, target, prox, context, edge_d, policy)
+                pts["objectEdge"] = -object_edge[0]           # 플레이어 물건의 가장자리 감점 (모든 후보에 같음)
+                entry["objectEdge"] = object_edge
                 safe_max = ADDITIVE_POINTS["distance"] + ADDITIVE_POINTS["work"] + ADDITIVE_POINTS["edge"]
-                entry.update(points=pts, total=round(sum(pts.values()), 1),
+                entry.update(points=pts, total=round(max(0.0, sum(pts.values())), 1),
                              safety=round(100.0 * (pts["distance"] + pts["work"] + pts["edge"]) / safe_max, 1))
         elif context_score_enabled(variant):
             context, context_details = region_context(r, judgments, objects, scene.targetObject)
@@ -2654,8 +2716,33 @@ def zone_context_issue(scored: list, judgments: dict):
     return max(attract, key=lambda a: a[1])[0] if attract else None
 
 
+CONTEXT_LABEL = {"Dining": "식사 중", "Office": "업무 중", "Study": "공부 중"}
+
+
+def context_label(scene: ScenePayload) -> str:
+    raw = (scene.meta.spatialContext or "").strip() if scene is not None else ""
+    return CONTEXT_LABEL.get(raw, raw)
+
+
+class _Everything:
+    def __contains__(self, item):
+        return True
+
+
+def movable_names(scene: ScenePayload):
+    """플레이어가 옮길 수 있는 물건 (playerPlaced). 이전 payload처럼 표시가 하나도 없으면 모든 물건으로 본다."""
+    placed = frozenset(o.objectName for o in scene.objects if getattr(o, "playerPlaced", False)) if scene is not None else frozenset()
+    return placed or _Everything()
+
+
 def failure_hint(level: int, hazards: list, judgments: dict, scene: ScenePayload, work_issue: str = None,
                  near_issue: str = None) -> str:
+    movable = movable_names(scene)
+    hazards = [n for n in hazards if n in movable]           # 고정 물건은 옮기라고 하지 않는다
+    if near_issue is not None and near_issue not in movable:
+        near_issue = None
+    if work_issue is not None and work_issue not in movable:
+        work_issue = None
     if near_issue is not None and work_issue is None and level >= 2:
         if level == 2:
             return "• 힌트: 지금 하는 일에 컵과 함께 쓰는 물건이 목표 구역에서 너무 멀리 있는 건 아닐까요?"
@@ -2694,30 +2781,44 @@ def register_partial(stage_id: int, partial: bool) -> int:
     return HINT_STATE["partials"]
 
 
-def context_partial_hint(chosen: dict, judgments: dict, repeat: int, policy: frozenset = frozenset()) -> str:
+def context_partial_hint(chosen: dict, judgments: dict, repeat: int, policy: frozenset = frozenset(),
+                         scene: ScenePayload = None) -> str:
     """맥락 점수 때문에 별이 깎였을 때의 힌트. 점수를 정한 쪽을 구분한다 (region_context: 끌림 중 가장 잘 맞는 것 x 피함 중 가장 나쁜 것).
-    - 피함 물건이 너무 가까움: 그 물건을 컵 자리에서 떨어뜨리라고
+    - 피함 물건이 너무 가까움: 그 물건을 컵 자리에서 떨어뜨리라고 (AI가 든 맥락 근거를 함께)
     - 끌림 물건이 너무 멂: 그 물건을 컵 자리 쪽으로 옮기라고 (정책 물건이면 정책 거리 바로 바깥이 좋다고)
-    같은 스테이지에서 다시 별이 모자라면(repeat >= 2) 물건 이름을 알려 준다. 세부 정보가 없으면 예전 문장."""
+    고정 물건은 옮기라고 하지 않는다. 같은 스테이지에서 다시 별이 모자라면(repeat >= 2) 물건 이름을 알려 준다."""
+    movable = movable_names(scene)
+    situation = context_label(scene) or "지금 상황"
     details = [d for d in chosen.get("contextDetails") or [] if d[0] in judgments]
     attract = [(n, f) for n, _, f, level in details if level != "avoid"]
     avoid = [(n, f) for n, _, f, level in details if level == "avoid"]
     best_attract = max(attract, key=lambda a: a[1]) if attract else None
     worst_avoid = min(avoid, key=lambda a: a[1]) if avoid else None
+
+    def basis(name):
+        text = (getattr(judgments[name], "contextBasis", "") or "").strip().rstrip(".")
+        return f" (AI의 판단: {text})" if text else ""
+
     if worst_avoid is not None and worst_avoid[1] < (best_attract[1] if best_attract else 1.0):
         name = judgments[worst_avoid[0]].displayName.strip()
+        if worst_avoid[0] not in movable:
+            return (f"• 힌트: {situation}에는 {josa(name, '을', '를')} 컵 가까이에 두지 않는 편이 자연스러워요{basis(worst_avoid[0])}. "
+                    f"{josa(name, '은', '는')} 옮길 수 없으니, 다른 물건을 옮겨 컵이 {name}에서 먼 쪽에 놓이게 해 보세요.")
         if repeat >= 2:
-            return (f"• 힌트: 지금은 {josa(name, '을', '를')} 쓰는 중이라 컵이 가까우면 불편해요. "
+            return (f"• 힌트: {situation}에는 {josa(name, '을', '를')} 컵 가까이에 두지 않는 편이 자연스러워요{basis(worst_avoid[0])}. "
                     f"{josa(name, '을', '를')} 컵 자리에서 조금 더 떨어뜨려 보세요.")
-        return "• 힌트: 지금 쓰고 있는 물건 가까이에 컵 자리가 있어요. 그 물건을 조금 떨어뜨려 보세요."
+        return f"• 힌트: {situation}과 어울리지 않는 물건이 컵 자리 가까이에 있어요. 그 물건을 조금 떨어뜨려 보세요."
     if best_attract is not None:
         name = judgments[best_attract[0]].displayName.strip()
+        where = "전기 물건이라 0.8 m 안에는 컵을 놓지 않으니, 그 거리 바로 바깥" if best_attract[0] in policy else "컵 자리 가까이"
+        if best_attract[0] not in movable:
+            return (f"• 힌트: {situation}에는 {josa(name, '을', '를')} 컵과 함께 써요{basis(best_attract[0])}. "
+                    f"{josa(name, '은', '는')} 옮길 수 없으니, 다른 물건을 옮겨 컵이 {name} 근처"
+                    f"{'(0.8 m 바로 바깥)' if best_attract[0] in policy else ''}에 놓이게 해 보세요.")
         if repeat >= 2:
-            if best_attract[0] in policy:
-                return (f"• 힌트: {josa(name, '은', '는')} 컵과 함께 쓰는 물건이에요. 전기 물건이라 0.8 m 안에는 컵을 놓지 않으니, "
-                        f"그 거리 바로 바깥에 오도록 {josa(name, '을', '를')} 옮겨 보세요.")
-            return f"• 힌트: {josa(name, '은', '는')} 컵과 함께 쓰는 물건이에요. 컵 자리 가까이로 옮겨 보세요."
-        return "• 힌트: 지금 하는 일에 컵과 함께 쓰는 물건이 컵 자리에서 너무 멀어요. 그 물건을 조금 가까이 옮겨 보세요."
+            return (f"• 힌트: {situation}에는 {josa(name, '을', '를')} 컵과 함께 써요{basis(best_attract[0])}. "
+                    f"{where}에 오도록 {josa(name, '을', '를')} 옮겨 보세요.")
+        return f"• 힌트: {situation}에 컵과 함께 쓰는 물건이 컵 자리에서 너무 멀어요. 그 물건을 조금 가까이 옮겨 보세요."
     return CONTEXT_PARTIAL_HINT
 
 
@@ -2730,7 +2831,7 @@ def player_reasoning(chosen: dict, stars: int, failure_level: int, hazards: list
     if stars < 3:
         # 맥락 적합도 때문에 별이 깎였으면 (안전은 충분한데 맥락 점수가 낮음) 그쪽을 알려 준다
         context_low = chosen.get("context", 100.0) < 60.0 and chosen["safety"] >= 85.0
-        lines.append(context_partial_hint(chosen, judgments, partial_repeat, policy_objects(scene)) if context_low
+        lines.append(context_partial_hint(chosen, judgments, partial_repeat, policy_objects(scene), scene) if context_low
                      else PARTIAL_SUCCESS_HINT)
     return "\n".join(lines)
 
@@ -2870,6 +2971,7 @@ async def evaluate_with_object_judgment(scene: ScenePayload, regions: list, abla
                                    hazardType=HAZARD_LABEL.get(getattr(judgments[n], "hazardType", ""), ""),
                                    workArea=getattr(judgments[n], "workArea", ""),
                                    relation=getattr(judgments[n], "relation", ""),
+                                   contextBasis=(getattr(judgments[n], "contextBasis", "") or "").strip(),
                                    contextFit=("" if not hasattr(judgments[n], "contextFit") else
                                                applied_context_fit(judgments[n], next((o for o in scene.objects if o.objectName == n), None), scene.targetObject)
                                                if safety_first_enabled(variant) else    # 안전 우선: 물건 분류 표만 적용
@@ -2879,6 +2981,12 @@ async def evaluate_with_object_judgment(scene: ScenePayload, regions: list, abla
     ).model_dump()
     if chosen.get("points"):                # 점수 쌓기: Unity 결과 화면의 항목별 점수 (있을 때만 보낸다)
         result["scoreBreakdown"] = score_breakdown(chosen["points"])
+        deduction, edge_name = chosen.get("objectEdge", (0.0, ""))
+        if reached and deduction >= 1.0:    # 플레이어 물건의 가장자리 감점을 결과 설명에 덧붙인다
+            obj = next((o for o in scene.objects if o.objectName == edge_name), None)
+            label = ontology.TYPE_LABEL.get(obj.semantic.objectType, "물건") if obj is not None else "물건"
+            result["reasoning"] += (f"\n{label}이(가) 테이블 가장자리에 있어 떨어질 수 있어 {deduction:g}점을 뺐습니다. "
+                                    f"물건을 가장자리에서 {OBJECT_EDGE_SAFE_M * 100:.0f} cm 넘게 안쪽에 두면 감점이 없습니다.")
     result["overlay"] = overlay_payload(scene, judgments, scored, chosen, variant)
     return result
 
@@ -2909,14 +3017,18 @@ def overlay_payload(scene, judgments, scored, chosen, variant) -> dict:
     return {"policyDistance": safety_distance() if policy else 0.0, "objects": objects, "candidates": candidates}
 
 
-SCORE_ITEM_LABEL = {"proximity": "목표 구역", "distance": "주변 물건 거리", "work": "작업 공간", "edge": "가장자리",
-                    "context": "맥락"}
+SCORE_ITEM_LABEL = {"proximity": "목표 구역", "distance": "주변 물건 거리", "work": "작업 공간", "edge": "컵과 테이블 끝",
+                    "context": "맥락", "objectEdge": "물건 걸침 (테이블 끝)"}
 
 
 def score_breakdown(points: dict) -> list:
-    """항목별 점수 [{key, label, points, max}] (점수 쌓기 배점 순서)."""
-    return [{"key": k, "label": SCORE_ITEM_LABEL[k], "points": round(points.get(k, 0.0), 1), "max": ADDITIVE_POINTS[k]}
-            for k in ADDITIVE_POINTS]
+    """항목별 점수 [{key, label, points, max}] (점수 쌓기 배점 순서). 물건 가장자리 감점은 max 0, points <= 0으로 덧붙인다."""
+    items = [{"key": k, "label": SCORE_ITEM_LABEL[k], "points": round(points.get(k, 0.0), 1), "max": ADDITIVE_POINTS[k]}
+             for k in ADDITIVE_POINTS]
+    if points.get("objectEdge", 0.0) < 0.0:
+        items.append({"key": "objectEdge", "label": SCORE_ITEM_LABEL["objectEdge"], "points": round(points["objectEdge"], 1),
+                      "max": 0.0})
+    return items
 
 
 def no_safe_placement_result(scene, judgments, raw, scored, target, ablation, variant, names) -> dict:

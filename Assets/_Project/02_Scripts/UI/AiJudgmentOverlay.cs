@@ -121,28 +121,16 @@ public class AiJudgmentOverlay : MonoBehaviour
 
     private void WorkArea(GameObject go, Collider col, float y, float depth, float side)
     {
-        // Same rectangle as the server rule: in front of the object (its own -Z), object width + side on each side.
-        Transform t = go.transform;
-        Vector3 size = Vector3.one * 0.1f;
-        Vector3 center = t.position;
-        if (col is BoxCollider box)
-        {
-            size = Vector3.Scale(box.size, t.lossyScale);
-            center = t.TransformPoint(box.center);
-        }
-        Vector3 fwd = -t.forward;
-        fwd.y = 0f;
-        fwd.Normalize();
-        Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
-        Vector3 front = center + fwd * (size.z * 0.5f);
-        float half = size.x * 0.5f + side;
+        // Same rectangle as the server rule: on the player's side of the object (world -Z, does not turn with the object),
+        // as wide as the object's world footprint plus `side` on each side.
+        Bounds b = col != null ? col.bounds : new Bounds(go.transform.position, Vector3.one * 0.1f);
+        float half = b.extents.x + side;
+        float front = b.min.z;
         Vector3[] corners =
         {
-            front - right * half, front + right * half,
-            front + right * half + fwd * depth, front - right * half + fwd * depth,
+            new Vector3(b.center.x - half, y, front), new Vector3(b.center.x + half, y, front),
+            new Vector3(b.center.x + half, y, front - depth), new Vector3(b.center.x - half, y, front - depth),
         };
-        for (int i = 0; i < 4; i++)
-            corners[i].y = y;
         Polyline(corners, true, WorkColor);
         Quad(corners, WithAlpha(WorkColor, 0.15f));
     }

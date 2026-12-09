@@ -283,7 +283,7 @@ public class ObstaclePlacementController : MonoBehaviour
 
     private readonly System.Collections.Generic.List<Renderer> _hiddenRenderers = new System.Collections.Generic.List<Renderer>();
 
-    // Object being dragged and already shown on the table (null otherwise); used by DragFrontArrow.
+    // Object being dragged and already shown on the table (null otherwise).
     public GameObject DraggedObject => _isDragging && _hiddenRenderers.Count == 0 ? _selectedObstacle : null;
 
     private void HideUntilOnSurface(GameObject obj)

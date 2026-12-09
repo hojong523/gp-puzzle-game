@@ -26,9 +26,12 @@ public class SceneObjectPayload
     // Size (meters) of the object's colliders (renderers as fallback), measured in the object's own frame so rotation does not
     // change it. Gives the LLM a scale reference.
     public StablePlacementFinder.Vector3Dto sizeMeters;
-    // Rotation around the vertical axis (degrees). 0 = the object's front faces -Z (the player's side).
-    // The server places the object's work area in front of it (multi-factor judgment); not sent to the LLM.
+    // Rotation around the vertical axis (degrees). The server uses it for the object's world footprint; the work area
+    // stays on the player's side (-Z) whatever the rotation. Not sent to the LLM.
     public float yawDegrees;
+    // True for objects the player placed from the inventory (PlayerPlacedObject); false for fixed stage objects.
+    // The server deducts points when a player-placed object sits on (or over) the table edge.
+    public bool playerPlaced;
 }
 
 [Serializable]

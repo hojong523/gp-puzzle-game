@@ -44,10 +44,22 @@ public class InventorySlotUI : MonoBehaviour, IBeginDragHandler, IDragHandler, I
 
         // 3D 프리팹 생성 후 컨트롤러에 드래그 위임
         _spawnedObstacle = Instantiate(obstaclePrefab);
+        // Two copies of the same item (e.g. two phones) must not share a name: the server and the AI judgment view
+        // look objects up by name. The first copy keeps Unity's "(Clone)" name; later copies get "_2", "_3", ...
+        _spawnedObstacle.name = UniqueObstacleName(obstaclePrefab.name);
+        _spawnedObstacle.AddComponent<PlayerPlacedObject>();
         currentCount--;
         UpdateUI();
 
         placementController.StartDraggingSpawnedObstacle(_spawnedObstacle, this);
+    }
+
+    private static string UniqueObstacleName(string prefabName)
+    {
+        string name = prefabName + "(Clone)";
+        for (int k = 2; GameObject.Find(name) != null; k++)
+            name = $"{prefabName}_{k}(Clone)";
+        return name;
     }
 
     public void OnDrag(PointerEventData eventData)

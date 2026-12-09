@@ -18,6 +18,8 @@ tools/check_stages.py
   * --safety-first [--safety-distance 0.8]: 안전 우선 방식(이 브랜치 기본)을 가정한다. 정책 관계의 물건(ontology.py, 전기 물건)이 컵 자리에서
     정책 거리 D보다 가까운 배치는 허용되지 않는다(배치 불가). 허용 배치 안에서 총점 = 근접도·안전(전자기기 제외)·맥락 적합도 가중합.
     전자기기의 끌림 범위는 D 바깥에서 시작한다. 맥락 판단 가정은 --context-score와 같다.
+  * 작업 공간은 물건을 돌려도 플레이어 쪽(-Z)에 둔다. 안전 우선 방식에서는 플레이어 물건의 가장자리 감점(최대 15점)도 뺀다.
+    --edge-inset 0.1: 플레이어 물건을 가장자리에서 0.1 m 안쪽에만 놓는다 (감점이 전혀 없는 배치만).
 - 결과: 스테이지마다 맥락, 최고 총점과 3★(85점) 가능 여부. 구역 안 대표점이 없으면 경고.
   고정 물건의 감점이 구역 대표점에서 5점을 넘으면 경고한다 (실패 힌트가 옮길 수 없는 물건을 가리킬 수 있음).
 
@@ -32,6 +34,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE_X, TABLE_Z = 1.0, 0.6                    # 테이블 반폭 (2.0 x 1.2 m)
+OBJECT_EDGE_SAFE, OBJECT_EDGE_POINTS = 0.1, 15.0   # evaluator.OBJECT_EDGE_SAFE_M, OBJECT_EDGE_POINTS
 ZONE = 0.4
 GRID_X = [0.74 - 0.4 * k for k in range(5)]
 GRID_Z = [0.01 + 0.4 * k for k in (-1, 0, 1)]
@@ -48,9 +51,10 @@ WORK_SMALL = {"Book", "PencilCase"}
 MAX_PENALTY = {"low": 20, "medium": 50, "high": 90}
 NEARBY_ASSUME = {"Dining": {"Plate"}, "Office": {"Laptop", "Tablet"}, "Study": {"OpenNotebook", "Book"}}
 NEARBY_RANGE, NEARBY_SOFT, NEARBY_PENALTY = 0.35, 0.3, 20.0       # evaluator.NEARBY_* 와 같은 값
-CONTEXT_ASSUME = {"Dining": {"Plate": "attract_close", "Laptop": "avoid", "Tablet": "avoid"},
-                  "Office": {"Laptop": "attract_reach", "Tablet": "attract_reach"},
-                  "Study": {"OpenNotebook": "attract_reach", "Book": "attract_reach"}}
+# 맥락 판단 가정: 12/09 플레이에서 본 실제 판단 (식사: 전자기기 피함 / 업무: 노트북 바로 옆, 책·멀티탭 피함 / 공부: 노트북 피함)
+CONTEXT_ASSUME = {"Dining": {"Plate": "attract_close", "Laptop": "avoid", "Tablet": "avoid", "Phone": "avoid"},
+                  "Office": {"Laptop": "attract_close", "Tablet": "attract_reach", "Book": "avoid", "PowerStrip": "avoid"},
+                  "Study": {"OpenNotebook": "attract_reach", "Book": "attract_reach", "Laptop": "avoid"}}
 FIT_RANGE = {"attract_close": (0.0, 0.2), "attract_reach": (0.1, 0.45)}   # evaluator.CONTEXT_FIT_* 와 같은 값
 FIT_SOFT, AVOID_GAP, HARD_RATIO = 0.25, 0.5, 0.5
 sys.path.insert(0, ROOT)
@@ -130,20 +134,31 @@ def work_level(item, strict):
 
 
 def work_penalty(item, x, z, yaw, rp, strict):
-    """evaluator.work_area_penalty 와 같은 식. 물건 크기는 회전 전(물건 자체) 기준."""
+    """evaluator.work_area_penalty 와 같은 식. 작업 공간은 회전과 무관하게 플레이어 쪽(-Z), 폭은 돌린 뒤의 바닥 크기."""
     level = work_level(item, strict)
     depth = WORK_DEPTH[level]
     if depth <= 0:
         return 0.0
-    w, d = item["size"]
-    a = math.radians(yaw)
-    dx, dz = rp[0] - x, rp[1] - z
-    lx = dx * math.cos(a) - dz * math.sin(a)
-    lz = dx * math.sin(a) + dz * math.cos(a)
+    w, d = item["size"] if round(yaw) % 180 == 0 else item["size"][::-1]
+    lx, lz = rp[0] - x, rp[1] - z
     front = -d / 2
     out_x = max(0.0, abs(lx) - (w / 2 + WORK_SIDE))
     out_z = max(0.0, (front - depth) - lz, lz - front)
     return WORK_PENALTY[level] * max(0.0, 1 - math.hypot(out_x, out_z) / WORK_SOFT)
+
+
+def object_edge_deduction(layout):
+    """evaluator.object_edge_deduction 와 같은 식 (플레이어 물건만). 높이를 모르므로 텀블러만 좁고 높은 물건(1배), 나머지 0.6배."""
+    worst = 0.0
+    for item, x, z, yaw in layout:
+        w, d = item["size"] if round(yaw) % 180 == 0 else item["size"][::-1]
+        mx, mz = TABLE_X - (abs(x) + w / 2), TABLE_Z - (abs(z) + d / 2)
+        margin, half = (mx, w / 2) if mx <= mz else (mz, d / 2)
+        if margin >= OBJECT_EDGE_SAFE:
+            continue
+        frac = 0.3 * (1 - margin / OBJECT_EDGE_SAFE) if margin >= 0 else 0.3 + 0.7 * min(1.0, -margin / half)
+        worst = max(worst, frac * (1.0 if item["type"] == "Tumbler" else 0.6))
+    return OBJECT_EDGE_POINTS * worst
 
 
 def edge_penalty(rp):
@@ -174,12 +189,15 @@ def context_score(placed, rp, context, strict=False, policy_d=None):
         if level is None:
             continue
         gap = max(0.0, math.hypot(x - rp[0], z - rp[1]) - max(item["size"]) / 2)
+        policy_item = policy_d is not None and item["type"] in POLICY_TYPES
         if level == "avoid":
-            if policy_d is not None and item["type"] in POLICY_TYPES:   # 정책 물건의 피함은 D 바깥에서부터 (evaluator.context_fit)
-                gap = max(0.0, gap - max(0.0, policy_d - max(item["size"]) / 2))
-            avoid.append(min(1.0, gap / AVOID_GAP))
+            if policy_item:                           # 정책 물건의 피함: D 바깥에서부터 0.3 m (evaluator.CONTEXT_AVOID_POLICY_M)
+                g = max(0.0, gap - max(0.0, policy_d - max(item["size"]) / 2))
+                avoid.append(min(1.0, g / 0.3))
+            else:
+                avoid.append(min(1.0, gap / AVOID_GAP))
         else:
-            lo, hi = FIT_RANGE[level]
+            lo, hi = FIT_RANGE["attract_reach" if policy_item else level]
             clearance = policy_d if policy_d is not None and item["type"] in POLICY_TYPES else judgment(item, strict)[1]
             clearance_gap = max(0.0, clearance - max(item["size"]) / 2)
             if clearance_gap > lo:                    # 위험 거리 바깥에서 시작 (evaluator.context_fit)
@@ -206,7 +224,7 @@ def overlap(a, b):
     return abs(a[0] - b[0]) * 2 < a[2] + b[2] and abs(a[1] - b[1]) * 2 < a[3] + b[3]
 
 
-def check(stage, strict, trials, rng, multi=True, affordance=False, weights=None, safety_d=None):
+def check(stage, strict, trials, rng, multi=True, affordance=False, weights=None, safety_d=None, inset=0.0):
     zx, zz = stage["zone"]
     points = [(x, z) for x in GRID_X for z in GRID_Z if abs(x - zx) <= ZONE / 2 and abs(z - zz) <= ZONE / 2]
     if not points:
@@ -234,8 +252,8 @@ def check(stage, strict, trials, rng, multi=True, affordance=False, weights=None
             yaw = rng.choice((0, 90, 180, 270)) if multi else 0
             w, d = item["size"] if yaw in (0, 180) else item["size"][::-1]
             for _ in range(40):
-                x = rng.uniform(-TABLE_X + w / 2, TABLE_X - w / 2)
-                z = rng.uniform(-TABLE_Z + d / 2, TABLE_Z - d / 2)
+                x = rng.uniform(-TABLE_X + w / 2 + inset, TABLE_X - w / 2 - inset)
+                z = rng.uniform(-TABLE_Z + d / 2 + inset, TABLE_Z - d / 2 - inset)
                 r = (x, z, w, d)
                 if not any(overlap(r, o) for o in rects):
                     break
@@ -263,7 +281,8 @@ def check(stage, strict, trials, rng, multi=True, affordance=False, weights=None
                 if safety_d is None and violates_hard(placed, rp, strict):
                     continue
                 safety = (weights[0] * proximity + weights[1] * safety
-                          + weights[2] * context_score(placed, rp, stage["context"], strict, safety_d))
+                          + weights[2] * context_score(placed, rp, stage["context"], strict, safety_d)
+                          - object_edge_deduction(layout))      # 플레이어 물건의 가장자리 감점
             if safety > best:
                 best, best_layout = safety, layout
     if best_layout is None:
@@ -304,6 +323,8 @@ def main():
     parser.add_argument("--weights", default="0.3,0.5,0.2", help="--context-score·--safety-first의 근접도,안전,맥락 가중치 (기본 0.3,0.5,0.2)")
     parser.add_argument("--safety-first", action="store_true", help="안전 우선 방식 (전자기기 정책 거리 밖만 허용 + 가중합)")
     parser.add_argument("--safety-distance", type=float, default=0.8, help="--safety-first의 정책 거리 D (m, 기본 0.8)")
+    parser.add_argument("--edge-inset", type=float, default=0.0,
+                        help="플레이어 물건을 테이블 가장자리에서 이만큼(m) 안쪽에만 놓는다 (물건 가장자리 감점이 없는 배치, 서버 기준 0.1)")
     args = parser.parse_args()
 
     guids = guid_index()
@@ -328,10 +349,10 @@ def main():
     elif weights is not None:
         mode += (", 맥락 적합도(식사: 트레이 끌림·노트북 피함 / 업무: 노트북·태블릿 끌림 / 공부: 노트·책 끌림), 하드 제약, "
                  "가중치 " + "/".join(f"{w:.2f}" for w in weights))
-    print(f"가정: {mode}, 무작위 배치 {args.trials}회")
+    print(f"가정: {mode}, 가장자리 안쪽 여유 {args.edge_inset:g} m, 무작위 배치 {args.trials}회")
     for number, path in enumerate(stage_paths, 1):
         stage = stage_info(path, guids)
-        total, detail = check(stage, args.strict, args.trials, rng, multi, affordance, weights, safety_d)
+        total, detail = check(stage, args.strict, args.trials, rng, multi, affordance, weights, safety_d, args.edge_inset)
         names = ", ".join(i["name"].replace("_01", "") for i in stage["items"])
         if stage["fixed"]:
             names += " / 고정: " + ", ".join(f"{i['name'].replace('_01', '')}({x:.2f},{z:.2f})" for i, x, z, _, _, _ in stage["fixed"])

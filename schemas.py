@@ -47,7 +47,8 @@ class SceneObjectDto(BaseModel):
     position: Vector3Dto = Field(default_factory=Vector3Dto)
     semantic: ObjectSemanticDto = Field(default_factory=ObjectSemanticDto)
     sizeMeters: Optional[Vector3Dto] = None      # 객체 크기(m, 물건 자체 기준: 회전해도 같음). Unity가 측정하지 못하면 없음
-    yawDegrees: Optional[float] = None            # 수직축 회전(도). 0이면 물건 앞쪽이 -Z(플레이어 쪽). 작업 공간 방향 계산용
+    yawDegrees: Optional[float] = None            # 수직축 회전(도). 물건 바닥의 월드 폭 계산용 (작업 공간은 회전과 무관하게 플레이어 쪽 -Z)
+    playerPlaced: bool = False                    # 플레이어가 인벤토리에서 놓은 물건인지 (고정 물건·이전 payload는 False). 물건 가장자리 감점용
 
 
 class SupportSurfaceDto(BaseModel):
@@ -316,6 +317,7 @@ class AiJudgmentDto(BaseModel):
     workArea: str = Field(default="", description="작업 공간: none / small / large. 거리만 판단하는 방식이면 빈 문자열")
     relation: str = Field(default="", description="함께 쓰는 관계: none / nearby. 관계를 판단하지 않는 방식이면 빈 문자열")
     contextFit: str = Field(default="", description="맥락 적합도: attract_close / attract_reach / neutral / avoid. 판단하지 않는 방식이면 빈 문자열")
+    contextBasis: str = Field(default="", description="맥락 판단의 근거 (LLM이 쓴 한국어 한 문장). 맥락을 판단하지 않는 방식이면 빈 문자열")
 
 
 class StageEvaluationResult(BaseModel):
